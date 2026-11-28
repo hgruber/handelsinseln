@@ -28,7 +28,8 @@ rust/target/release/spiele [--alle]   # Übersicht: Lobby, laufende, pausierte u
 ```
 
 CI: `.github/workflows/tests.yml` (Rust bauen, schnell → voll mit Playwright; nachts `PLAY_SECS=120`);
-`.github/workflows/image.yml` baut bei Push auf `master`/Tags das Multi-Arch-Image nach GHCR (`latest` für master),
+`.github/workflows/image.yml` baut nur bei Versionstags (`v*`) das Multi-Arch-Image nach GHCR; jeder Tag setzt
+auch `latest`, das die Quadlet-Vorlage mit `AutoUpdate=registry` nutzt (ohne Tag wird nichts veröffentlicht),
 das die Quadlet-Vorlage mit `AutoUpdate=registry` nutzt.
 
 Linter: `npm run lint` (ESLint, nur Fehlerklassen wie undefinierte/ungenutzte Namen, keine Stilregeln; einmalig `npm install`).

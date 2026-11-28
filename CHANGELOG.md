@@ -8,6 +8,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 - **Spielübersicht auf der Kommandozeile:** Das zweite Binary `spiele` (`cargo build --release`, danach `rust/target/release/spiele [--alle]`) zeigt für ein Datenverzeichnis (`DATA_DIR`, Standard `/tmp/handelsinseln-dev`) alle Spiele als Tabelle: Lobby, laufend (Phase, Runden, Spieler, Bots, Abwesende), pausiert (seit wann) und beendet (Ergebnis, Sieger, Runden, Dauer, Endstand aus den Abschlussberichten, standardmäßig die letzten 20). Gelesen wird nur (`state.json`, `partien.jsonl`), ein laufender Server wird nicht angefasst; der Datenstand samt Alter steht im Kopf, Zeiten sind UTC.
 
 ### Geändert
+- **Image nur bei Releases:** `.github/workflows/image.yml` baut und veröffentlicht das GHCR-Image nur noch bei einem Versionstag (`v*`); Pushs auf `master` ohne Tag erzeugen kein Image mehr. Jeder Tag setzt weiterhin `latest`, damit Podman-`AutoUpdate=registry` das jeweils letzte Release zieht statt des letzten master-Stands.
 - **Klarer Befund beim Start:** Ist das Datenverzeichnis nicht beschreibbar – typisch, wenn das Podman-Volume nicht der Container-UID 10001 gehört –, meldet der Server das einmal direkt beim Start (`daten_nicht_beschreibbar`) samt Hinweis, statt es nur als wiederholte `speichern_fehler` zu zeigen. Er läuft weiter, Spielstand und Berichte bleiben dann aber nur im Speicher.
 
 ## [1.2.0] - 2026-11-27
