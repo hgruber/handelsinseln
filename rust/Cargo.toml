@@ -18,6 +18,10 @@ rustls-pemfile = "2"
 name = "handelsinseln"
 path = "src/main.rs"
 
+[[bin]]
+name = "spiele"
+path = "src/bin/spiele.rs"
+
 [profile.release]
 opt-level = "z"
 lto = true

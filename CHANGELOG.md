@@ -4,6 +4,9 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
 ## [Unveröffentlicht]
 
+### Hinzugefügt
+- **Spielübersicht auf der Kommandozeile:** Das zweite Binary `spiele` (`cargo build --release`, danach `rust/target/release/spiele [--alle]`) zeigt für ein Datenverzeichnis (`DATA_DIR`, Standard `/tmp/handelsinseln-dev`) alle Spiele als Tabelle: Lobby, laufend (Phase, Runden, Spieler, Bots, Abwesende), pausiert (seit wann) und beendet (Ergebnis, Sieger, Runden, Dauer, Endstand aus den Abschlussberichten, standardmäßig die letzten 20). Gelesen wird nur (`state.json`, `partien.jsonl`), ein laufender Server wird nicht angefasst; der Datenstand samt Alter steht im Kopf, Zeiten sind UTC.
+
 ## [1.2.0] - 2026-11-27
 
 ### Hinzugefügt

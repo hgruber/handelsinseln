@@ -24,6 +24,7 @@ bash tests/run_all.sh        # volle Suite parallel (JOBS=n, PLAY_SECS=n); Logs/
 npm run test:schnell         # Rust-Regeltests, API und TLS (ohne Browser) – nach jeder Änderung; baut den Rust-Server
 podman build -f Containerfile.pi -t localhost/handelsinseln:latest .   # Raspberry Pi 64-bit (aarch64)
 node scripts/rohstoffe.js <Name>   # Testhilfe: Spieler bekommt je 20 Rohstoffe (beendet den Server mit DATA_DIR)
+rust/target/release/spiele [--alle]   # Übersicht: Lobby, laufende, pausierte und beendete Partien (DATA_DIR, nur lesend)
 ```
 
 CI: `.github/workflows/tests.yml` (Rust bauen, schnell → voll mit Playwright; nachts `PLAY_SECS=120`);
