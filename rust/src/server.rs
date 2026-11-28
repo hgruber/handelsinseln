@@ -1501,6 +1501,24 @@ impl App {
 
 pub fn run(opts: Options) -> io::Result<()> {
     install_signal_handlers();
+    // Schon vor TLS-Zertifikat und server.json prüfen, ob überhaupt gespeichert werden kann.
+    if !opts.no_save {
+        if let Err(e) = pruefe_datenverzeichnis(&opts.data_dir) {
+            log::error(
+                "daten_nicht_beschreibbar",
+                &[
+                    ("daten", opts.data_dir.display().to_string()),
+                    ("fehler", e.to_string()),
+                    (
+                        "hinweis",
+                        "Der Server läuft weiter, speichert aber nichts. Gehört das Datenverzeichnis \
+                         (Podman-Volume) der Container-UID 10001 und ist es beschreibbar?"
+                            .into(),
+                    ),
+                ],
+            );
+        }
+    }
     let _ = rustls::crypto::ring::default_provider().install_default();
     let seed = Rng::from_env().unwrap_or_else(random_rng);
     let rnd = Arc::new(Mutex::new(seed));
@@ -1678,6 +1696,17 @@ fn random_rng() -> Rng {
 }
 
 /// Stabile Kennung dieser Installation (für die servergebundene Personen-ID).
+/// Prüft beim Start, ob der Spielstand geschrieben werden kann: ein falscher Eigentümer des
+/// Datenverzeichnisses (Container läuft als UID 10001) fällt sofort mit klarer Meldung auf,
+/// statt sich als wiederholte `speichern_fehler` zu zeigen. Legt eine Testdatei an und entfernt sie.
+fn pruefe_datenverzeichnis(dir: &Path) -> io::Result<()> {
+    std::fs::create_dir_all(dir)?;
+    let probe = dir.join(".schreibtest");
+    std::fs::write(&probe, b"")?;
+    let _ = std::fs::remove_file(&probe);
+    Ok(())
+}
+
 fn ensure_server_id(data_dir: &Path) -> String {
     let file = data_dir.join("server.json");
     if let Ok(s) = std::fs::read_to_string(&file) {
