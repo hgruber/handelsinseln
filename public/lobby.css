@@ -174,11 +174,15 @@ li.speaking, .pc.speaking { border-color: #4ee08a; }
 .vlist .nm { font: 700 16px var(--serif); }
 
 /* ================= Menue ================= */
-.menu-pop { position: fixed; z-index: 60; min-width: 250px; padding: 6px; display: grid; gap: 2px; animation: fade .15s both; }
-.menu-pop hr { border: 0; border-top: 1px solid var(--line); margin: 4px 6px; width: calc(100% - 12px); }
-.mi { display: flex; align-items: center; gap: 10px; text-align: left; border: 0; background: none; padding: 9px 12px; border-radius: 10px; font-size: 14.5px; }
+.menu-pop { position: fixed; z-index: 60; width: 250px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); overflow-y: auto; padding: 5px; display: grid; gap: 1px; animation: fade .15s both; }
+.menu-pop hr { border: 0; border-top: 1px solid var(--line); margin: 3px 5px; width: calc(100% - 10px); }
+.mi { display: flex; align-items: center; gap: 10px; text-align: left; border: 0; background: none; padding: 7px 10px; border-radius: 9px; font-size: 14px; }
 .mi:hover, .mi:focus-visible { background: rgba(255, 255, 255, .12); outline: none; }
-.mi .mic { display: grid; place-items: center; width: 22px; color: var(--gold2); }
+.mi .mic { display: grid; place-items: center; width: 20px; color: var(--gold2); }
+/* Brett-Bedienung: Drehen und Zentrieren dicht in einer Zeile (Symbol über kurzem Text) */
+.mirow { display: flex; gap: 1px; }
+.mirow .mi { flex: 1 1 0; min-width: 0; flex-direction: column; justify-content: center; gap: 2px; padding: 6px 3px; font-size: 11px; line-height: 1.15; text-align: center; }
+.mirow .mi .mic { width: auto; }
 .mi.danger { color: #ffb0a6; } .mi.danger .mic { color: #ff8f84; }
 #dlgRoot .mback { z-index: 65; }
 

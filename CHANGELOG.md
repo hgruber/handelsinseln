@@ -12,6 +12,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 - **Stadtmauern** werden in den Spielerwerten und in der Spielerstatistik mit ihrer Anzahl geführt; der Regelhinweis sagt, dass die Anzahl öffentlich ist. Die Karte selbst bleibt verdeckt.
 - **Piratenschiff:** Die beiden animierten Bögen am Bug entfallen, der Schatten ist um 30° gegen den Uhrzeigersinn gedreht.
 - **Pirat und Hafenhandel:** Der Regelhinweis stellt klar, dass ein Piratenschiff den 2:1-/3:1-Handel nicht blockiert (offizielle Seefahrer-Regel; der Server handhabte es bereits so).
+- **Spielmenü aufgeräumt:** Die Einträge sind nach Themen gruppiert (Ansicht mit Brett, Sprachchat, Hilfe & Spielerpass, Partie) und durch Trennlinien gegliedert. „Karte links drehen“, „Brett zentrieren“ und „Karte rechts drehen“ stehen kompakt in einer Zeile. Das Menü ist 250 px breit und scrollt bei knapper Höhe in sich.
 
 ### Behoben
 - **Entwicklungskarten neben den Würfeln am iPhone:** In der Hochkant-Ansicht auf dem Handy bekommen die Entwicklungskarten eine eigene Zeile unter den Rohstoffen. Bisher blieben neben den Rohstoffen und der Würfelspalte nur wenige Pixel übrig, sodass die Würfel die Karten verdeckten und nur ein schmaler Streifen der Entwicklungskarten sichtbar war. Ohne Entwicklungskarten bleibt die Handleiste flach.

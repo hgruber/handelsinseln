@@ -107,22 +107,35 @@
       rotR: '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M19,12 A7,7 0 1 1 16,6.2 M16,2.5 V6.5 H20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
       tbl: '<svg viewBox="0 0 24 24" width="18" height="18"><rect x="3" y="4" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8,20 H16 M12,16 V20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
     };
-    // Karte drehen: immer über das Menü (keine eigenen Knöpfe neben dem Menü)
-    const rot = item('rotL', I.rotL, 'Karte links drehen') + item('rotR', I.rotR, 'Karte rechts drehen');
+    // Brett-Bedienung: Karte drehen (immer über das Menü) und Brett zentrieren in einer Zeile
+    const board = (showRot) => (showRot
+      ? `<div class="mirow">${item('rotL', I.rotL, 'Karte links drehen')}${item('fit', I.fit, 'Brett zentrieren')}${item('rotR', I.rotR, 'Karte rechts drehen')}</div>`
+      : item('fit', I.fit, 'Brett zentrieren'));
     pop = document.createElement('div'); pop.className = 'menu-pop glass'; pop.setAttribute('role', 'menu');
     if (v.watch) { // Zuschauer: kein Sprachchat, kein Chat, keine Spielleiter-Funktionen
-      pop.innerHTML = item('settings', I.info, 'Einstellungen ansehen') + item('sound', I.sound, root.Sound.enabled() ? 'Töne ausschalten' : 'Töne einschalten') + item('fit', I.fit, 'Brett zentrieren') + item('bg', I.bg, 'Hintergrund …') + rot + item('help', I.help, 'Hilfe &amp; Spielregeln') + '<hr>' + item('leave', I.exit, 'Zuschauen beenden', 'danger');
-    } else pop.innerHTML = item('settings', I.info, 'Einstellungen ansehen') +
+      pop.innerHTML = item('settings', I.info, 'Einstellungen ansehen') +
+        item('sound', I.sound, root.Sound.enabled() ? 'Töne ausschalten' : 'Töne einschalten') +
+        item('bg', I.bg, 'Hintergrund …') + board(true) + '<hr>' +
+        item('help', I.help, 'Hilfe &amp; Spielregeln') + '<hr>' +
+        item('leave', I.exit, 'Zuschauen beenden', 'danger');
+    } else pop.innerHTML =
+      // Ansicht: Einstellungen, Töne, Hintergrund, Controller-Ansicht und das Brett
+      item('settings', I.info, 'Einstellungen ansehen') +
+      item('sound', I.sound, root.Sound.enabled() ? 'Töne ausschalten' : 'Töne einschalten') +
+      item('bg', I.bg, 'Hintergrund …') +
+      (v.display && running ? item('ctl', I.ctl, C.ctl() ? 'Karte anzeigen' : 'Nur Karten &amp; Aktionen') : '') +
+      board(!C.ctl()) + '<hr>' +
+      // Sprachchat
       item('voice', I.mic, joined ? 'Sprachchat verlassen' : 'Sprachchat beitreten') +
-      (joined ? item('mute', I.mic, V.micOn() ? 'Mikrofon stummschalten' : 'Mikrofon einschalten') + item('voicepanel', I.mic, 'Sprachchat-Einstellungen …') : '') +
+      (joined ? item('mute', I.mic, V.micOn() ? 'Mikrofon stummschalten' : 'Mikrofon einschalten') + item('voicepanel', I.mic, 'Sprachchat-Einstellungen …') : '') + '<hr>' +
+      // Hilfe und Spielerpass
+      item('help', I.help, 'Hilfe &amp; Spielregeln') + item('pass', I.key, root.Person.label()) + '<hr>' +
+      // Partie: Spielleiter-Funktionen; „Spiel verlassen“ steht als letzter Eintrag
       (host && running ? item('flow', I.flow, 'Auto Ablauf: ' + (v.settings && v.settings.dice === 'auto' ? 'Auto → Manuell' : 'Manuell → Auto')) : '') +
       (v.tableOffer && v.tableOffer.canCancel ? item('cancelTableOffer', I.stop, 'Spieltisch-Angebot abbrechen')
         : kannTischAnbieten(v) ? item('offerTable', I.tbl, 'Spieltisch anbieten') : '') +
-      item('sound', I.sound, root.Sound.enabled() ? 'Töne ausschalten' : 'Töne einschalten') +
-      item('fit', I.fit, 'Brett zentrieren') + item('bg', I.bg, 'Hintergrund …') + (C.ctl() ? '' : rot) +
-      (v.display && running ? item('ctl', I.ctl, C.ctl() ? 'Karte anzeigen' : 'Nur Karten &amp; Aktionen') : '') +
-      item('help', I.help, 'Hilfe &amp; Spielregeln') + item('pass', I.key, root.Person.label()) + '<hr>' +
-      (host && running ? item('change', I.gear, 'Spiel ändern') + item('end', I.stop, 'Spiel beenden', 'danger') : '') + item('leave', I.exit, 'Spiel verlassen', 'danger');
+      (host && running ? item('change', I.gear, 'Spiel ändern') + item('end', I.stop, 'Spiel beenden', 'danger') : '') +
+      item('leave', I.exit, 'Spiel verlassen', 'danger');
     // Spieltisch: das Menü öffnet im Platz des Spielleiters und ist damit wie dieser in seine Blickrichtung gedreht (klappt zur Tischmitte auf)
     const seat = C.tableOn && C.tableOn() && $('camBtns').closest('.seathb');
     if (seat) { pop.classList.add('in-seat'); seat.appendChild(pop); $('btnMenu').setAttribute('aria-expanded', 'true'); const f0 = pop.querySelector('button'); if (f0) f0.focus(); return; }

@@ -698,14 +698,17 @@
   const toScreen = (x, y, rot) => { const c = Math.cos(rot * RAD), s = Math.sin(rot * RAD); return { x: x * c - y * s, y: x * s + y * c }; };
   let animOn = false, lastT = 0;
   const KMIN = 0.12, KMAX = 2.6;
-  let movingT = 0, viewDirty = false, lastRot = 0, lastCrot = 0;
+  let movingT = 0, viewDirty = false, lastRot = 0, lastCrot = 0, lastVr = null;
   function applyCam() {
     document.body.classList.add('moving'); clearTimeout(movingT); movingT = setTimeout(() => document.body.classList.remove('moving'), 220);
     const W = board.clientWidth, H = board.clientHeight;
     world.setAttribute('transform', `translate(${(W / 2).toFixed(2)},${(H / 2).toFixed(2)}) rotate(${cam.rot.toFixed(2)}) scale(${cam.k.toFixed(4)}) translate(${(-cam.x).toFixed(2)},${(-cam.y).toFixed(2)})`);
     const vr = cam.crot - cam.rot; // Blickrichtung: Kacheln, Figuren und Nebelfragezeichen bleiben darin aufrecht
-    world.style.setProperty('--chiprot', vr.toFixed(2) + 'deg');
-    world.style.setProperty('--viewrot', vr.toFixed(2) + 'deg');
+    if (lastVr === null || Math.abs(vr - lastVr) > .01) { // nur bei echter Drehung neu setzen (sonst unnötige Umrechnung hunderter Kacheln beim Verschieben)
+      world.style.setProperty('--chiprot', vr.toFixed(2) + 'deg');
+      world.style.setProperty('--viewrot', vr.toFixed(2) + 'deg');
+      lastVr = vr;
+    }
     if (Math.abs(cam.rot - lastRot) > .01 || Math.abs(cam.crot - lastCrot) > .01) viewDirty = true;
     lastRot = cam.rot; lastCrot = cam.crot;
   }
