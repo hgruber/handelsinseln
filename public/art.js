@@ -294,7 +294,7 @@
   // Sockelunterkante liegt im Bild bei 266/300 -> Bild um 7,8 nach unten, damit der Sockel auf y=0 steht; Schatten so breit wie der Sockel
   const robber = () => sh(12, 3.4, -0.5) + stone('raeuber', -26.5, -61.2, 53, 69);
   function pirate() {
-    return `<ellipse cy="11" rx="40" ry="7" fill="#000" opacity=".35" transform="rotate(-30 0 11)"/><g class="bob">` +
+    return `<ellipse cy="11" rx="40" ry="7" fill="#000" opacity=".35" transform="rotate(-10 0 11)"/><g class="bob">` +
       stone('pirat', -40.5, -78, 81, 90) + `</g>`;
   }
 

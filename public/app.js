@@ -602,16 +602,30 @@
     for (const t of computeTargets(v)) if (t.t === 'e' && !t.kinds.includes('takeover') && Geom.edgeVerts(t.k).some((vk) => Geom.vertHexes(vk).some((h) => fg.has(h)))) out.add(t.k);
     return out;
   }
+  // Summe der Erträge einer Kreuzung je 36 Würfe: je angrenzendem Feld 6 − |7 − Zahl|, ohne Zahl 0 (min. 0, max. 15)
+  const vertPips = (v, k) => {
+    const hm = new Map(v.hexes.map((h) => [h.k, h]));
+    return Geom.vertHexes(k).reduce((s, hk) => { const n = (hm.get(hk) || {}).n; return s + (n ? 6 - Math.abs(7 - n) : 0); }, 0);
+  };
   function renderTargets(v) {
     const disc = discoverSet(v);
-    const items = computeTargets(v).map((t) => {
+    const targets = computeTargets(v);
+    // Erträge und Rang unter den gerade angebotenen Siedlungsplätzen (Wettkampf-Rang: 1, 1, 3 …);
+    // bebaute Kreuzungen blinken nicht und zählen damit nicht mit.
+    const pipsOf = new Map();
+    for (const t of targets) if (t.t === 'v' && t.kinds.includes('settlement')) pipsOf.set(t.k, vertPips(v, t.k));
+    const pipsVals = [...pipsOf.values()];
+    const rankOf = (k) => 1 + pipsVals.filter((x) => x > pipsOf.get(k)).length;
+    const items = targets.map((t) => {
       const d = t.t === 'e' && disc.has(t.k);
+      const pips = pipsOf.get(t.k);
+      const rank = pips != null ? rankOf(t.k) : null;
       const kinds = t.kinds.join(',');
       return {
-        key: t.t + ':' + t.k, sig: kinds + (d ? '|d' : ''),
+        key: t.t + ':' + t.k, sig: kinds + (d ? '|d' : '') + (pips != null ? '|' + pips + '-' + rank : ''),
         make: () => {
           let g;
-          if (t.t === 'v') { const p = vpos(t.k); g = at(el('tgt tv ' + t.kinds[0], '<circle class="halo" r="22"/><circle class="core" r="9"/><circle class="hit" r="26"/>'), p.x, p.y); }
+          if (t.t === 'v') { const p = vpos(t.k); g = at(el('tgt tv ' + t.kinds[0], '<circle class="halo" r="22"/><circle class="core" r="9"/><circle class="hit" r="26"/>' + (pips != null ? `<title>Erträge: ${pips}, Rang: ${rank}</title>` : '')), p.x, p.y); }
           else if (t.t === 'e') { const p = epos(t.k); g = at(el('tgt te ' + t.kinds[0], '<rect class="bar" x="-31" y="-8" width="62" height="16" rx="8"/><rect class="hit" x="-34" y="-16" width="68" height="32"/>'), p.x, p.y); g.setAttribute('transform', `translate(${p.x.toFixed(1)},${p.y.toFixed(1)}) rotate(${p.ang.toFixed(1)})`);
             if (d) { g.classList.add('disc'); g.insertAdjacentHTML('beforeend', `<title>${DISC_TIP}</title><g class="dbadge" transform="translate(0,-34) rotate(${(-p.ang).toFixed(1)})"><circle r="19"/><text y="7.5" x="0" text-anchor="middle" class="qm">?</text></g>`); } }
           else if (t.t === 'h') { const p = hpos(t.k); g = at(el('tgt th ' + t.kinds[0], `<polygon class="hexo" points="${Art.hexPts(.93)}"/><circle class="dotc" r="11"/>`), p.x, p.y); }

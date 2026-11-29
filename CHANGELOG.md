@@ -4,13 +4,16 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
 ## [Unveröffentlicht]
 
+### Hinzugefügt
+- **Erträge und Rang an den Baukreuzungen:** Beim Siedlungsbau – im Aufbau wie im laufenden Spiel – nennen die blinkenden Kreuzungen beim Überfahren die Summe der zu erwartenden Erträge je 36 Würfe über die drei angrenzenden Felder und den Rang unter den gerade angebotenen Bauplätzen. Bei Gleichstand teilen sich die Plätze den Rang (1, 1, 3 …); bebaute Kreuzungen blinken nicht und zählen nicht mit.
+
 ### Geändert
 - **Zahlenchips in den Regeln:** Im Abschnitt „Ein Zug“ der Regeln zeigen die Würfelzahlen dieselben Chips wie auf dem Spielfeld, nur kleiner – samt goldener Fassung und roter 6 und 8 – statt einer eigenen, grob gezeichneten Reihe. Die Punkte darunter bleiben klein; der Text erklärt weiterhin ihre Bedeutung.
 - **Seitenleiste über „‹“ neben dem Menü:** Protokoll, Chat und Regeln öffnen sich über den Pfeilknopf links neben dem Hamburger-Menü und schließen sich über das „×“ im Kopf der Leiste; der Knopf verschwindet, solange die Leiste offen ist. Der frühere frei über dem Brett schwebende Pfeil und der Menüeintrag entfallen. Auf dem Handy fehlt der Knopf, solange das Handelsfenster den Platz belegt; in der Controller-Ansicht und am Spieltisch ebenso.
 - **2:1-Hafenschilder** zeigen das Bild der Rohstoffkarte statt des kleinen Vektorsymbols.
 - **Drehen des Spielfelds:** Kachelbilder, Zahlen- und Hafenchips, freistehende Figuren (Siedlungen, Städte, Räuber, Piratenschiff) und die Fragezeichen im Nebel behalten ihre natürliche Ausrichtung. Straßen wählen ihr Steinbild passend zur Blickrichtung, damit die 3D-Optik stimmt.
 - **Stadtmauern** werden in den Spielerwerten und in der Spielerstatistik mit ihrer Anzahl geführt; der Regelhinweis sagt, dass die Anzahl öffentlich ist. Die Karte selbst bleibt verdeckt.
-- **Piratenschiff:** Die beiden animierten Bögen am Bug entfallen, der Schatten ist um 30° gegen den Uhrzeigersinn gedreht.
+- **Piratenschiff:** Die beiden animierten Bögen am Bug entfallen, der Schatten liegt am Rumpf ausgerichtet.
 - **Pirat und Hafenhandel:** Der Regelhinweis stellt klar, dass ein Piratenschiff den 2:1-/3:1-Handel nicht blockiert (offizielle Seefahrer-Regel; der Server handhabte es bereits so).
 - **Spielmenü aufgeräumt:** Die Einträge sind nach Themen gruppiert (Ansicht mit Brett, Sprachchat, Hilfe & Spielerpass, Partie) und durch Trennlinien gegliedert. „Karte links drehen“, „Brett zentrieren“ und „Karte rechts drehen“ stehen kompakt in einer Zeile. Das Menü ist 250 px breit und scrollt bei knapper Höhe in sich.
 
