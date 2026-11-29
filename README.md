@@ -252,7 +252,7 @@ Bank, aufdeckbare Felder, Wertechips), Entwicklungskarten je Art sowie die Hausr
 | `PORT` | `8080` | HTTP-Port |
 | `LISTEN` | – | Adresse:Port des HTTP-Listeners (z. B. `127.0.0.1:8080`); sonst `PORT` |
 | `DATA_DIR` | `data` | Spielstand, Zertifikat, Partienberichte |
-| `MAX_GAMES` | `3` | gleichzeitige Spiele |
+| `MAX_GAMES` | `10` | gleichzeitige Spiele |
 | `HTTPS_PORT` | `8443` | HTTPS-Port; `0` = aus |
 | `TLS_HOSTS` | – | Namen/IPs für das selbstsignierte Zertifikat |
 | `TLS_CERT`, `TLS_KEY` | – | eigenes Zertifikat/Schlüssel (PEM) |

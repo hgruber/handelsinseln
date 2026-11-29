@@ -87,7 +87,7 @@ impl Hub {
             grace_ms: env_i64("GRACE_MS", 20_000),
             absent_ms: env_i64("ABSENT_MS", 60_000),
             lobby_absent_ms: 120_000,
-            max_games: env_usize("MAX_GAMES", 3),
+            max_games: env_usize("MAX_GAMES", 10),
             max_watchers: 8,
             watch_grace_ms: 60_000,
             pause_ms: env_i64("PAUSE_MS", 30 * 24 * 60 * 60 * 1000),

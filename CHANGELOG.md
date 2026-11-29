@@ -4,6 +4,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
 ## [Unveröffentlicht]
 
+## [1.2.2] - 2026-11-29
+
 ### Hinzugefügt
 - **Erträge und Rang an den Baukreuzungen:** Beim Siedlungsbau – im Aufbau wie im laufenden Spiel – nennen die blinkenden Kreuzungen beim Überfahren die Summe der zu erwartenden Erträge je 36 Würfe über die drei angrenzenden Felder und den Rang unter den gerade angebotenen Bauplätzen. Bei Gleichstand teilen sich die Plätze den Rang (1, 1, 3 …); bebaute Kreuzungen blinken nicht und zählen nicht mit.
 
@@ -16,6 +18,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 - **Piratenschiff:** Die beiden animierten Bögen am Bug entfallen, der Schatten liegt am Rumpf ausgerichtet.
 - **Pirat und Hafenhandel:** Der Regelhinweis stellt klar, dass ein Piratenschiff den 2:1-/3:1-Handel nicht blockiert (offizielle Seefahrer-Regel; der Server handhabte es bereits so).
 - **Spielmenü aufgeräumt:** Die Einträge sind nach Themen gruppiert (Ansicht mit Brett, Sprachchat, Hilfe & Spielerpass, Partie) und durch Trennlinien gegliedert. „Karte links drehen“, „Brett zentrieren“ und „Karte rechts drehen“ stehen kompakt in einer Zeile. Das Menü ist 250 px breit und scrollt bei knapper Höhe in sich.
+
+- **Mehr gleichzeitige Spiele:** Standardmäßig laufen bis zu 10 Spiele gleichzeitig statt 3 (`MAX_GAMES`, auch in der Quadlet-Vorlage).
 
 ### Behoben
 - **Entwicklungskarten neben den Würfeln am iPhone:** In der Hochkant-Ansicht auf dem Handy bekommen die Entwicklungskarten eine eigene Zeile unter den Rohstoffen. Bisher blieben neben den Rohstoffen und der Würfelspalte nur wenige Pixel übrig, sodass die Würfel die Karten verdeckten und nur ein schmaler Streifen der Entwicklungskarten sichtbar war. Ohne Entwicklungskarten bleibt die Handleiste flach.
