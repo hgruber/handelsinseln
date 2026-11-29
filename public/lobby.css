@@ -305,8 +305,8 @@ body[data-screen="ended"]:has(#stats.peek) #board { pointer-events: auto; filter
 .rl-t tr + tr > * { border-top: 1px solid rgba(255, 255, 255, .07); }
 .rl-ol, .rl-ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
 .rl-note { color: var(--muted); font-size: 12px; }
-.rl-chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; }
-.rl-chip { display: grid; justify-items: center; width: 34px; padding: 2px 0; border-radius: 50%/40%; background: #f2e2b8; color: #2a1a05; line-height: 1.05; } .rl-chip b { font: 700 14px var(--serif); } .rl-chip i { font-style: normal; font-size: 6px; letter-spacing: 1px; } .rl-chip.hot { color: #b3261e; }
+.rl-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; }
+.rl-chip { width: 34px; height: auto; flex: none; } /* Zahlenchips wie auf dem Spielfeld, nur kleiner */
 .rl-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .rl-ter { display: flex; align-items: center; gap: 6px; padding: 4px; border-radius: 8px; background: rgba(0, 0, 0, .18); } .rl-ter small { color: var(--muted); font-size: 11.5px; line-height: 1.2; }
 .rl-tile { margin: 0; display: grid; justify-items: center; gap: 1px; font-size: 10.5px; } .rl-tile img { border-radius: 8px; object-fit: cover; } .rl-arr { color: var(--gold2); }

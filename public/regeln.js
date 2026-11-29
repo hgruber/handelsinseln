@@ -10,12 +10,12 @@
   const tile = (img, cap) => `<figure class="rl-tile"><img src="img/${img}.webp" alt="" width="44" height="44" draggable="false"><figcaption>${cap}</figcaption></figure>`;
   const sec = (title, body, open) => `<details class="rl-sec"${open ? ' open' : ''}><summary>${title}</summary><div class="rl-body">${body}</div></details>`;
   const cost = (k, label, extra) => `<tr><td>${C.Art.pieceIcon(k, 'rot', 28)}</td><th>${label}${extra ? ` <small>${extra}</small>` : ''}</th><td>${C.costChips(k)}</td></tr>`;
-  const dots = (n) => '●'.repeat(6 - Math.abs(7 - n));
 
   function html() {
     const s = C.settings(), A = C.Art;
     const win = s.winPoints || 14, bank = s.bankRate || 4, lim = s.handLimit === null ? null : s.handLimit || 7;
-    const chips = [2, 3, 4, 5, 6, 8, 9, 10, 11, 12].map((n) => `<span class="rl-chip${n === 6 || n === 8 ? ' hot' : ''}"><b>${n}</b><i>${dots(n)}</i></span>`).join('');
+    // Dieselben Zahlenchips wie auf dem Brett (deren Punkte sind so klein, dass nur der Text sie erklärt)
+    const chips = [2, 3, 4, 5, 6, 8, 9, 10, 11, 12].map((n) => `<svg class="rl-chip" viewBox="-30 -30 60 64" role="img" aria-label="Zahlenchip ${n}">${A.chip(n)}</svg>`).join('');
     return `<div class="rl">` +
       sec('Ziel des Spiels', `<p>Wer zuerst <b>${win} Siegpunkte</b> erreicht, gewinnt – sofort, auch mitten im eigenen Zug.</p>` +
         `<table class="rl-t"><tr><td>${A.pieceIcon('settlement', 'rot', 26)}</td><th>Siedlung</th><td><b>1</b></td></tr><tr><td>${A.pieceIcon('city', 'rot', 26)}</td><th>Stadt</th><td><b>2</b></td></tr>` +

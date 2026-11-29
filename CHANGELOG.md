@@ -5,6 +5,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 ## [Unveröffentlicht]
 
 ### Geändert
+- **Zahlenchips in den Regeln:** Im Abschnitt „Ein Zug“ der Regeln zeigen die Würfelzahlen dieselben Chips wie auf dem Spielfeld, nur kleiner – samt goldener Fassung und roter 6 und 8 – statt einer eigenen, grob gezeichneten Reihe. Die Punkte darunter bleiben klein; der Text erklärt weiterhin ihre Bedeutung.
 - **Seitenleiste über das Spielmenü:** Protokoll, Chat und Regeln öffnen sich über den Menüpunkt „Protokoll, Chat & Regeln“ im Hamburger-Menü und schließen sich über das „×“ im Kopf der Leiste. Der bisher frei über dem Brett schwebende Ein-/Ausklapp-Pfeil entfällt; der Menüpunkt erscheint nur, wenn die Leiste aufgehen kann (nicht in der Controller-Ansicht, am Spieltisch oder solange auf dem Handy das Handelsfenster den Platz belegt).
 
 ### Behoben
