@@ -204,20 +204,21 @@
     const ring = `<polygon class="ring" points="${pts93}"/><polygon class="flash" points="${pts93}"/>`;
     if (t === 'meer') {
       let o = IMG_FAIL ? `<polygon points="${pts100}" fill="url(#shallow)"/>` :
-        `<g clip-path="url(#hclip1)">${imgFill('meer', k)}</g><polygon points="${pts100}" fill="url(#shallow)" opacity=".35"/>`;
+        `<g clip-path="url(#hclip1)"><g class="tart">${imgFill('meer', k)}</g></g><polygon points="${pts100}" fill="url(#shallow)" opacity=".35"/>`;
       o += `<polygon points="${hexPts(.9)}" fill="none" stroke="#bfe9ff" stroke-opacity=".10" stroke-width="1.5"/>`;
+      let deco = '';
       for (let i = 0; i < 3; i++) {
         const p = scatter(r, 1, 0, 14, 0)[0] || [0, 0];
-        o += `<path class="wv" style="--d:${f(r() * 6)}s" d="M${f(p[0] - 9)},${f(p[1])} q4.5,-4 9,0 t9,0" fill="none" stroke="#e8f8ff" stroke-width="1.6" stroke-linecap="round"/>`;
+        deco += `<path class="wv" style="--d:${f(r() * 6)}s" d="M${f(p[0] - 9)},${f(p[1])} q4.5,-4 9,0 t9,0" fill="none" stroke="#e8f8ff" stroke-width="1.6" stroke-linecap="round"/>`;
       }
-      for (let i = 0; i < 2; i++) { const p = scatter(r, 1, 0, 14, 0)[0] || [0, 0]; o += sparkle(p[0], p[1], .55, f(r() * 4)); }
-      return o + ring;
+      for (let i = 0; i < 2; i++) { const p = scatter(r, 1, 0, 14, 0)[0] || [0, 0]; deco += sparkle(p[0], p[1], .55, f(r() * 4)); }
+      return o + `<g class="tart">${deco}</g>` + ring;
     }
     const [c1, c2] = TERRAIN[t] || TERRAIN.wald;
     void c1; void c2;
     const motif = IMG_FAIL || !IMG_MOTIFS.includes(t) ? (MOTIF[t] || (() => ''))(r, n != null) : imgFill(t, k);
     return `<polygon points="${pts100}" fill="url(#sandg)"/>` +
-      `<g clip-path="url(#hclip)"><polygon points="${pts93}" fill="url(#tg-${t})"/>${motif}<polygon points="${pts93}" fill="url(#vig)"/>` +
+      `<g clip-path="url(#hclip)"><polygon points="${pts93}" fill="url(#tg-${t})"/><g class="tart">${motif}</g><polygon points="${pts93}" fill="url(#vig)"/>` +
       (t === 'gold' ? `<polygon class="shimmer" points="${pts93}" fill="url(#shim)"/>` : '') + `</g>` +
       `<polygon points="${pts93}" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.4"/>` + ring +
       (n != null ? chip(n) : '');
@@ -250,13 +251,13 @@
   // ---- Haefen -----------------------------------------------------------------------------------
   // Lokal: Ursprung = Kantenmitte, +x zeigt zum Meer. Gemalter Holzsteg (public/img/steg.webp, Flux) parallel zur Kante,
   // etwas abgesetzt, ueber zwei kurze Stege mit dem Ufer verbunden; mittig traegt er das Schild (Gegenrotation, dazu wie die
-  // Zahlenchips per --chiprot in deren Blickrichtung gedreht).
+  // Zahlenchips per --chiprot in deren Blickrichtung gedreht). 2:1 zeigt das Bild der Rohstoffkarte.
   function harbor(kind, ang) {
     const any = kind === 'any';
     const sign = `<g transform="translate(42,0) rotate(${f(-ang)}) scale(.94)"><g class="hsign"><circle r="22" cy="3" fill="#000" opacity=".35"/>` +
       `<circle r="21" fill="url(#signw)" stroke="#5a3a1c" stroke-width="2"/><circle r="17" fill="#f6ecd0" stroke="#b49560" stroke-width=".8"/>` +
       (any ? `<text y="3" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="14" fill="#3a2a16">3:1</text><text y="13" text-anchor="middle" font-size="6.5" fill="#6b5330" font-family="system-ui,sans-serif">ALLE</text>`
-        : `<g transform="translate(-9,-14) scale(.37)">${resInner(kind)}</g><text y="13.5" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="11" fill="#3a2a16">2:1</text>`) + `</g></g>`;
+        : `<image href="${IMG_DIR}res-${kind}.webp" x="-9.5" y="-14.5" width="19" height="19"/><text y="13.5" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="11" fill="#3a2a16">2:1</text>`) + `</g></g>`;
     const img = `<image href="${IMG_DIR}steg.webp" x="-42" y="-25" width="84" height="50" preserveAspectRatio="none"/>`;
     const stub = (y) => `<svg x="0" y="${y - 4}" width="17" height="8" viewBox="-8 -4 17 8" overflow="hidden">${img}</svg>`;
     return `<g style="filter:drop-shadow(2px 4px 3px rgba(0,0,0,.45))"><g transform="rotate(${f(ang)})">${stub(-23)}${stub(23)}` +
@@ -293,8 +294,7 @@
   // Sockelunterkante liegt im Bild bei 266/300 -> Bild um 7,8 nach unten, damit der Sockel auf y=0 steht; Schatten so breit wie der Sockel
   const robber = () => sh(12, 3.4, -0.5) + stone('raeuber', -26.5, -61.2, 53, 69);
   function pirate() {
-    return `<ellipse cy="11" rx="40" ry="7" fill="#000" opacity=".35"/><g class="bob">` +
-      `<path class="wake" d="M-26,8 q6,-4 12,0 M-30,12 q8,-5 16,0" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="1.8" stroke-linecap="round"/>` +
+    return `<ellipse cy="11" rx="40" ry="7" fill="#000" opacity=".35" transform="rotate(-30 0 11)"/><g class="bob">` +
       stone('pirat', -40.5, -78, 81, 90) + `</g>`;
   }
 
@@ -305,34 +305,7 @@
     return `<svg class="pi" viewBox="${vb}" width="${size}" height="${size}" aria-hidden="true">${body}</svg>`;
   }
 
-  // ---- Ressourcen-Symbole (48x48) ---------------------------------------------------------------
-  function resInner(r) {
-    switch (r) {
-      case 'holz': {
-        const lg = (x, y) => `<circle cx="${x}" cy="${y}" r="10.5" fill="#6b4423"/><circle cx="${x}" cy="${y}" r="8.6" fill="#e0b27a"/><circle cx="${x}" cy="${y}" r="6" fill="none" stroke="#b9803f" stroke-width="1.1"/><circle cx="${x}" cy="${y}" r="3" fill="none" stroke="#b9803f" stroke-width="1"/><path d="M${x - 6},${y - 5} a8,8 0 0 1 8,-3" stroke="#fff" stroke-opacity=".5" stroke-width="1.4" fill="none" stroke-linecap="round"/>`;
-        return `<ellipse cx="24" cy="43" rx="19" ry="3.2" fill="#000" opacity=".25"/>${lg(14, 33)}${lg(34, 33)}${lg(24, 16)}`;
-      }
-      case 'lehm': {
-        const br = (x, y) => `<rect x="${x}" y="${y}" width="21" height="10" rx="2" fill="#c8622e" stroke="#6e2d10" stroke-width="1.4"/><rect x="${x + 2}" y="${y + 1.4}" width="17" height="2.6" rx="1.3" fill="#fff" opacity=".35"/><rect x="${x}" y="${y + 6.5}" width="21" height="3.5" rx="2" fill="#000" opacity=".14"/>`;
-        return `<ellipse cx="24" cy="44" rx="20" ry="3" fill="#000" opacity=".25"/>${br(2, 33)}${br(25, 33)}${br(13.5, 22)}${br(2, 11)}${br(25, 11)}`;
-      }
-      case 'wolle':
-        return `<ellipse cx="24" cy="43" rx="18" ry="3" fill="#000" opacity=".25"/><path d="M15,34 v7 M30,34 v7" stroke="#2f2a28" stroke-width="3.4" stroke-linecap="round"/>` +
-          `<ellipse cx="38" cy="25" rx="6.5" ry="6" fill="#37322f"/><ellipse cx="36" cy="19" rx="3" ry="2" fill="#37322f"/><circle cx="40" cy="24" r="1.1" fill="#fff"/>` +
-          `<g fill="#fbf8ee" stroke="#cdc6b0" stroke-width="1"><circle cx="13" cy="25" r="9"/><circle cx="22" cy="18" r="10"/><circle cx="31" cy="25" r="9"/><circle cx="22" cy="30" r="10"/></g><circle cx="17" cy="15" r="4" fill="#fff" opacity=".8"/>`;
-      case 'getreide': {
-        let g = '';
-        for (let i = 0; i < 4; i++) { const y = 14 + i * 7.5; g += `<ellipse cx="17" cy="${y + 2}" rx="3.4" ry="6.6" transform="rotate(-38 17 ${y + 2})" fill="#f6cf52" stroke="#b07c14" stroke-width="1"/><ellipse cx="31" cy="${y + 2}" rx="3.4" ry="6.6" transform="rotate(38 31 ${y + 2})" fill="#f6cf52" stroke="#b07c14" stroke-width="1"/>`; }
-        return `<ellipse cx="24" cy="44" rx="14" ry="2.6" fill="#000" opacity=".22"/><path d="M24,44 V12" stroke="#a97a1e" stroke-width="2.4" stroke-linecap="round"/>${g}<ellipse cx="24" cy="8.5" rx="3.4" ry="7" fill="#f6cf52" stroke="#b07c14" stroke-width="1"/><path d="M24,36 q-9,-1 -12,-8" stroke="#6fa33a" stroke-width="2.2" fill="none" stroke-linecap="round"/>`;
-      }
-      case 'erz':
-        return `<ellipse cx="24" cy="43" rx="20" ry="3.2" fill="#000" opacity=".25"/>` +
-          `<path d="M5,40 L11,22 L22,14 L36,20 L44,40Z" fill="#7a8599" stroke="#3a4352" stroke-width="1.6" stroke-linejoin="round"/><path d="M11,22 L22,14 L26,28 L5,40Z" fill="#a1abbc"/><path d="M22,14 L36,20 L44,40 L26,28Z" fill="#59647a"/>` +
-          `<path d="M24,26 L28,6 L33,26Z" fill="#8fd4ff" stroke="#2c6ea1" stroke-width="1.3" stroke-linejoin="round"/><path d="M28,6 L33,26 L29,26Z" fill="#fff" opacity=".4"/><path d="M13,32 L16,20 L20,32Z" fill="#8fd4ff" stroke="#2c6ea1" stroke-width="1.2" stroke-linejoin="round"/>`;
-      default: return '';
-    }
-  }
-  // Rohstoffkarten-Bilder: per Forge/Flux erzeugt (public/img/res-<rohstoff>.webp); resInner() bleibt für die kleinen Hafen-Symbole im Brett
+  // Rohstoffkarten-Bilder: per Forge/Flux erzeugt (public/img/res-<rohstoff>.webp); sie dienen den Handkarten und den 2:1-Hafenschildern
   const res = (r, size = 32) => `<img class="ri ri-${r}" src="${IMG_DIR}res-${r}.webp" width="${size}" height="${size}" alt="" draggable="false">`;
 
   // ---- Entwicklungskarten-Symbole (48x48) --------------------------------------------------------

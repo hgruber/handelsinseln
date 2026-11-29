@@ -60,6 +60,9 @@ body.in-game #bgBtn, body[data-screen="lobby"] #bgBtn { display: none; }
 body.moving .hex .chip { transition: none; }
 .hsign { transform: rotate(var(--chiprot, 0deg)); transition: transform .2s; } /* Hafenschild dreht wie die Zahlenchips (um seine Mitte = lokaler Ursprung) */
 body.moving .hsign { transition: none; }
+/* Beim Drehen der Karte bleiben Kachelbild, freistehende Figuren und Nebelfragezeichen in der Blickrichtung
+   aufrecht (gleicher Winkel wie die Zahlenchips). Strassen und Schiffe folgen weiter ihrer Kante. */
+.hex .tart, .piece.settlement .part, .piece.city .part, .piece.robber .part, .piece.pirate .part, .hex.fog .q { transform-origin: 0 0; transform: rotate(var(--viewrot, 0deg)); }
 .hex .ring { fill: none; stroke: #ffd56a; stroke-width: 5; opacity: 0; transition: opacity .2s; pointer-events: none; }
 .hex.hl .ring { opacity: .95; }
 .hex .flash { fill: #fff; opacity: 0; pointer-events: none; }
@@ -214,6 +217,9 @@ input:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(232, 185, 90
 
 #camBtns { position: fixed; top: calc(12px + env(safe-area-inset-top)); right: calc(12px + env(safe-area-inset-right)); display: flex; gap: 6px; }
 .side-open #camBtns { right: 394px; }
+/* Protokoll-Knopf links vom Hamburger: verschwindet, sobald die Leiste offen ist */
+#hud.log-open #btnLog { display: none; }
+body.ctl #btnLog { display: none; }
 
 #side { position: fixed; right: 12px; top: 12px; bottom: calc(var(--bh) + 24px); width: 372px; display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
 #side > * { pointer-events: auto; }
@@ -460,6 +466,7 @@ input:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(232, 185, 90
   /* unten: Leiste samt Punkte-Lasche und (iPhone) Home-Balken frei lassen, sonst schiebt sich die Leiste über den Handel */
   #side { top: calc(54px + env(safe-area-inset-top)); bottom: calc(var(--bh) + 48px + env(safe-area-inset-bottom)); right: 8px; width: var(--sw); }
   #side:has(#tradeDock:not(:empty)) #logPanel { display: none; } #tradeDock { max-height: none; flex: 0 1 auto; min-height: 0; }
+  #hud:has(#tradeDock:not(:empty)) #btnLog { display: none; } /* auf dem Handy hat dann das Handelsfenster den Platz */
 
   #bottom { left: 6px; right: 6px; bottom: calc(6px + env(safe-area-inset-bottom)); min-height: 0; padding: 6px 8px; gap: 4px 8px; border-radius: 16px;
     grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "hand dice" "build build"; align-items: center; }

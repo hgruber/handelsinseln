@@ -56,6 +56,7 @@ impl Game {
                     "tradesPlayer": x.trades_player, "tradesBank": x.trades_bank,
                     "stolenFrom": x.stolen_from, "stolenBy": x.stolen_by,
                     "discarded": x.discarded, "knights": p.knights, "maxRoute": x.max_route,
+                    "walls": p.dev.iter().filter(|d| d.kind == "stadtmauer").count(),
                     "discovered": x.discovered, "robberMoves": x.robber_moves, "sevens": x.sevens,
                 })
             })
@@ -353,6 +354,11 @@ impl Game {
                 );
                 o.insert("resCount".into(), json!(self.hand_size(p.id)));
                 o.insert("devCount".into(), json!(p.dev.len()));
+                // Stadtmauern bleiben verdeckt, ihre Anzahl ist aber öffentlich (Handkartenlimit)
+                o.insert(
+                    "walls".into(),
+                    json!(p.dev.iter().filter(|d| d.kind == "stadtmauer").count()),
+                );
                 o.insert("knightsPlayed".into(), json!(p.knights));
                 o.insert("longestRoute".into(), json!(lens.get(p.id).copied().unwrap_or(0)));
                 o.insert("hasLongest".into(), json!(S.longest == Some(p.id)));

@@ -45,7 +45,7 @@
       sec('Die 7 – Räuber &amp; Pirat', `<div class="rl-pic"><img src="img/stein-raeuber.webp" alt="" height="56" draggable="false"><img src="img/stein-pirat.webp" alt="" height="56" draggable="false"></div>` +
         `<ol class="rl-ol"><li>${lim === null ? 'Das Handkartenlimit ist aufgehoben – niemand muss abwerfen.' : `Wer mehr als <b>${lim}</b> Karten hat, wirft die Hälfte (abgerundet) ab.`}</li>` +
         `<li>Der Würfler versetzt den <b>Räuber</b> auf ein Landfeld <i>oder</i> den <b>Piraten</b> auf ein Meerfeld.</li>` +
-        `<li>Das Feld liefert keine Erträge mehr; der Pirat sperrt zusätzlich Schiffe an seiner Küste.</li>` +
+        `<li>Das Feld liefert keine Erträge mehr; der Pirat sperrt zusätzlich Schiffe an seiner Küste. Der Hafenhandel (2:1/3:1) bleibt davon unberührt.</li>` +
         `<li>Dann bestiehlst du einen Mitspieler mit Gebäude am Feld: eine zufällige Karte wandert zu dir.</li></ol>`) +
       sec('Entwicklungskarten', `<table class="rl-t">` +
         `<tr><td>${A.dev('ritter', 30)}</td><th>Ritter</th><td>Räuber versetzen &amp; stehlen. Ab ${s.armyMin || 3} gespielten Rittern: Stärkste Schutzmacht.</td></tr>` +
@@ -53,7 +53,7 @@
         `<tr><td>${A.dev('erfindung', 30)}</td><th>Erfindung</th><td>Zwei beliebige Rohstoffe aus der Bank nehmen.</td></tr>` +
         `<tr><td>${A.dev('monopol', 30)}</td><th>Monopol</th><td>Alle Mitspieler geben dir ihre Karten einer Sorte.</td></tr>` +
         `<tr><td>${A.dev('siegpunkt', 30)}</td><th>Siegpunkt</th><td>Bleibt verdeckt, zählt automatisch.</td></tr>` +
-        (s.limits && s.limits.dev && ![0, 'standard', undefined].includes(s.limits.dev.stadtmauer) ? `<tr><td>${A.dev('stadtmauer', 30)}</td><th>Stadtmauer</th><td>Bleibt verdeckt; jede erlaubt bei einer 7 eine Handkarte mehr.</td></tr>` : '') + '</table>' +
+        (s.limits && s.limits.dev && ![0, 'standard', undefined].includes(s.limits.dev.stadtmauer) ? `<tr><td>${A.dev('stadtmauer', 30)}</td><th>Stadtmauer</th><td>Bleibt verdeckt; jede erlaubt bei einer 7 eine Handkarte mehr. Die Anzahl ist öffentlich.</td></tr>` : '') + '</table>' +
         `<p class="rl-note">Pro Zug darf eine Karte gespielt werden, aber nicht die im selben Zug gekaufte.</p>`) +
       sec('Handelsinseln', `<ul class="rl-ul"><li><b>Inseln:</b> Die erste Siedlung auf einer neuen Insel bringt Sonderpunkte (bis zur Obergrenze der Einstellungen).</li>` +
         `<li><b>Nebel:</b> Wer mit Straße oder Schiff an ein Nebelfeld anlegt, deckt es auf – bei Rohstoffen gibt es eine Karte.</li>` +

@@ -435,6 +435,8 @@
     const pa = vpos(a), pb = vpos(b), len = Math.hypot(pb.x - pa.x, pb.y - pa.y) || 1;
     return { x: p.x + dir * SHIP_GAP * (pb.x - pa.x) / len, y: p.y + dir * SHIP_GAP * (pb.y - pa.y) / len, ang: p.ang };
   }
+  // Kantenwinkel auf (-90, 90] normieren (90 bleibt 90); so sind Richtung und linke/rechte Seite eindeutig
+  const viewAng = (ang) => { let a = ((ang + 180) % 360 + 360) % 360 - 180; if (a <= -90) a += 180; if (a > 90) a -= 180; return a; };
   const epos = (k) => {
     let p = posCache.e.get(k);
     if (!p) {
@@ -464,12 +466,12 @@
   }
   const at = (g, x, y) => { g.setAttribute('transform', `translate(${x.toFixed(1)},${y.toFixed(1)})`); return g; };
   function piece(cls, x, y, ang, inner) {
-    const g = el('piece ' + cls, `<g class="in">${inner}</g>`);
+    const g = el('piece ' + cls, `<g class="in"><g class="part">${inner}</g></g>`);
     g.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${ang.toFixed(1)}deg)`;
     return g;
   }
 
-  function renderBoard(v) {
+  function renderBoard(v, silent) {
     board.classList.toggle('calm', v.hexes.length > 150); // grosse Karten: Ambient-Animationen aus
     const hexMap = new Map(v.hexes.map((h) => [h.k, h]));
     const isLand = (k) => { const h = hexMap.get(k); return !!h && h.t !== 'meer'; };
@@ -518,14 +520,17 @@
     syncLayer(L.edge, edges.map(([e, d]) => {
       const ship = d.k === 's';
       const p = ship ? shipPos(e, d.p, v) : epos(e), col = v.players[d.p] ? v.players[d.p].color : 'rot';
+      // Strassen nicht mitdrehen: das Steinbild wird fuer die Blickrichtung gezeichnet, also je nach Winkel
+      // (Weltwinkel + Kameradrehung − Blickrichtung) die passende Ausrichtung und linke/rechte Ende waehlen.
+      const rang = ship ? 0 : viewAng(p.ang + cam.rot - cam.crot);
       let ends = '00';
       if (!ship) {
         const [a, b] = Geom.edgeVerts(e), pa = vpos(a);
-        const aLeft = (pa.x - p.x) * Math.cos(p.ang * Math.PI / 180) + (pa.y - p.y) * Math.sin(p.ang * Math.PI / 180) < 0;
+        const aLeft = (pa.x - p.x) * Math.cos(rang * Math.PI / 180) + (pa.y - p.y) * Math.sin(rang * Math.PI / 180) < 0;
         ends = aLeft ? endKind(a) + endKind(b) : endKind(b) + endKind(a);
       }
-      return { key: e, sig: ship ? 's' + d.p : 'r' + d.p + '|' + ends, make: () => ship ? piece('ship', p.x, p.y, p.ang, Art.ship(col)) : piece('road', p.x, p.y, 0, Art.road(col, p.ang, ends)) };
-    }), 'pop');
+      return { key: e, sig: ship ? 's' + d.p : 'r' + d.p + '|' + ends + '|' + Math.round(rang), make: () => ship ? piece('ship', p.x, p.y, p.ang, Art.ship(col)) : piece('road', p.x, p.y, 0, Art.road(col, rang, ends)) };
+    }), silent ? null : 'pop');
 
     // Ecken; Gebaeudeschatten in eigener Ebene unter den Strassen
     const verts = Object.entries(v.verts || {});
@@ -693,23 +698,34 @@
   const toScreen = (x, y, rot) => { const c = Math.cos(rot * RAD), s = Math.sin(rot * RAD); return { x: x * c - y * s, y: x * s + y * c }; };
   let animOn = false, lastT = 0;
   const KMIN = 0.12, KMAX = 2.6;
-  let movingT = 0;
+  let movingT = 0, viewDirty = false, lastRot = 0, lastCrot = 0;
   function applyCam() {
     document.body.classList.add('moving'); clearTimeout(movingT); movingT = setTimeout(() => document.body.classList.remove('moving'), 220);
     const W = board.clientWidth, H = board.clientHeight;
     world.setAttribute('transform', `translate(${(W / 2).toFixed(2)},${(H / 2).toFixed(2)}) rotate(${cam.rot.toFixed(2)}) scale(${cam.k.toFixed(4)}) translate(${(-cam.x).toFixed(2)},${(-cam.y).toFixed(2)})`);
-    world.style.setProperty('--chiprot', (cam.crot - cam.rot).toFixed(2) + 'deg'); // Zahlenchips bleiben auf dem Bildschirm in ihrer Blickrichtung
+    const vr = cam.crot - cam.rot; // Blickrichtung: Kacheln, Figuren und Nebelfragezeichen bleiben darin aufrecht
+    world.style.setProperty('--chiprot', vr.toFixed(2) + 'deg');
+    world.style.setProperty('--viewrot', vr.toFixed(2) + 'deg');
+    if (Math.abs(cam.rot - lastRot) > .01 || Math.abs(cam.crot - lastCrot) > .01) viewDirty = true;
+    lastRot = cam.rot; lastCrot = cam.crot;
+  }
+  // Strassenbilder haengen an der Blickrichtung (Stein-Optik); nach einer Drehung neu zeichnen (ohne Einblend-Animation)
+  function settleView() {
+    if (!viewDirty) return;
+    viewDirty = false;
+    const v = V();
+    if (v && st.view && v.phase !== 'lobby') renderBoard(v, true);
   }
   function loop(t) {
     const dt = Math.min(0.05, (t - lastT) / 1000 || 0.016); lastT = t;
     const a = 1 - Math.exp(-dt * 7);
     cam.x += (tgt.x - cam.x) * a; cam.y += (tgt.y - cam.y) * a; cam.k *= Math.pow(tgt.k / cam.k, a); cam.rot += (tgt.rot - cam.rot) * a; cam.crot += (tgt.crot - cam.crot) * a;
     applyCam();
-    if (Math.abs(tgt.x - cam.x) < .2 && Math.abs(tgt.y - cam.y) < .2 && Math.abs(tgt.k / cam.k - 1) < .0007 && Math.abs(tgt.rot - cam.rot) < .05 && Math.abs(tgt.crot - cam.crot) < .05) { Object.assign(cam, tgt); applyCam(); animOn = false; return; }
+    if (Math.abs(tgt.x - cam.x) < .2 && Math.abs(tgt.y - cam.y) < .2 && Math.abs(tgt.k / cam.k - 1) < .0007 && Math.abs(tgt.rot - cam.rot) < .05 && Math.abs(tgt.crot - cam.crot) < .05) { Object.assign(cam, tgt); applyCam(); animOn = false; settleView(); return; }
     requestAnimationFrame(loop);
   }
   function kick(snap) {
-    if (snap || reduced) { Object.assign(cam, tgt); applyCam(); return; }
+    if (snap || reduced) { Object.assign(cam, tgt); applyCam(); settleView(); return; }
     if (!animOn) { animOn = true; lastT = performance.now(); requestAnimationFrame(loop); }
   }
   function area() {
@@ -942,6 +958,7 @@
         `<div class="stats"><span title="Rohstoffkarten auf der Hand"><svg viewBox="0 0 16 16" width="14" height="14"><rect x="3" y="1.5" width="10" height="13" rx="2" fill="#e8dcc0" stroke="#7a6a48"/></svg>${p.resCount}</span>` +
         `<span title="Entwicklungskarten auf der Hand"><svg viewBox="0 0 16 16" width="14" height="14"><rect x="3" y="1.5" width="10" height="13" rx="2" fill="#6a7bb0" stroke="#2c3560"/><path d="M8,5 l1,2 2,.3 -1.5,1.4 .4,2 -1.9,-1 -1.9,1 .4,-2 -1.5,-1.4 2,-.3z" fill="#ffe27a"/></svg>${p.devCount}</span>` +
         `<span title="Gespielte Ritter">${Art.dev('ritter', 14)}${p.knightsPlayed}</span>` +
+        (p.walls ? `<span title="Stadtmauern (bleiben verdeckt): jede erlaubt bei einer 7 eine Handkarte mehr.">${Art.dev('stadtmauer', 14)}${p.walls}</span>` : '') +
         `<span title="Längster Handelsweg (Länge)">${Art.pieceIcon('road', p.color, 14)}${p.longestRoute}</span></div>${badges || duty ? `<div class="bd">${badges}${duty}</div>` : ''}</div>` +
         `<div class="vp" title="${esc(vpTip(p))}"><b>${p.vp}</b><i>★</i></div>${turn ? '<span class="arrow" aria-hidden="true"></span>' : ''}</div>`;
     }).join('');
@@ -1384,6 +1401,7 @@
     else if (st.openPc != null) setOpenPc(null);
   });
   compactMQ.addEventListener('change', () => { st.openPc = null; if (V() && V().phase !== 'lobby') { renderPlayers(V()); renderBuild(V()); } });
+  $('btnLog').addEventListener('click', () => { st.logOpen = true; renderHUD(V()); $('logClose').focus(); });
   $('logClose').addEventListener('click', () => { st.logOpen = false; renderHUD(V()); $('btnMenu').focus(); });
   document.querySelectorAll('#logPanel .tabbtn').forEach((b) => b.addEventListener('click', () => { st.tab = b.dataset.tab; renderLog(V()); const l = $(st.tab === 'log' ? 'logList' : st.tab === 'chat' ? 'chatList' : 'rulesList'); l.scrollTop = l.scrollHeight; }));
   $('chatForm').addEventListener('submit', async (e) => {
@@ -1407,7 +1425,6 @@
     $('nameIn').value = localStorage.getItem('handelsinseln.name') || '';
     st.color = localStorage.getItem('handelsinseln.color') || null;
     const ctx = { vpTip, vpIcons, get mockLogin() { return st.loginMock; }, tableOn: () => !!st.tableOn, ctl: () => st.ctl, toggleCtl,
-      logOpen: () => st.logOpen, logBlocked: () => compact() && !!$('tradeDock').innerHTML, openLog: () => { st.logOpen = true; if (V()) renderHUD(V()); $('logClose').focus(); },
       ctlOn: () => { st.ctlPref = true; localStorage.setItem('handelsinseln.ctl', '1'); if (V()) syncCtl(V()); },
       view: V, act, post, toast, esc, Art, avatar, colorOf, setHTML, joined, leave: leaveGame, token: () => st.token, showLogin: () => showScreens(), help: () => { st.modal = 'help'; renderModal(V()); }, fit: () => fit(false), rotate: (d) => rotateBy(d),
       onChange: () => { renderVoiceUI(); } };

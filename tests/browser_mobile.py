@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Mobile Ansicht und Lobby-Zoom (Handy hoch/quer, Desktop): nur der Hamburger als Knopf, Mitspieler als kleine Logos (Antippen zeigt Werte),
+"""Mobile Ansicht und Lobby-Zoom (Handy hoch/quer, Desktop): Protokoll- und Menüknopf oben rechts, Mitspieler als kleine Logos (Antippen zeigt Werte),
 Karten-/Bauleisten scrollen, Protokoll-Schublade lässt sich ein- UND ausklappen, nichts ragt über den Bildschirm oder überlappt,
 Lobby-Brett zoombar, laufende Spiele ausgegraut in der Anmeldung, Manifest/Icons erreichbar.   Aufruf: python3 tests/browser_mobile.py"""
 import json, os, subprocess, urllib.request
@@ -16,7 +16,7 @@ MOCK = f'http://localhost:{MOCK_PORT}/?mock='
 SIZES = {'Handy hoch': (390, 780, True), 'Handy klein': (360, 640, True), 'Handy quer': (844, 390, True), 'Desktop': (1440, 900, False)}
 
 RECTS = """() => { const r = (s) => { const e = document.querySelector(s); if (!e || e.offsetParent === null && getComputedStyle(e).position !== 'fixed') return null; const b = e.getBoundingClientRect(); return b.width ? {l: b.left, t: b.top, r: b.right, b: b.bottom} : null; };
-  return { W: innerWidth, H: innerHeight, sw: document.documentElement.scrollWidth, menu: r('#btnMenu'), banner: r('.bn'), bottom: r('#bottom'), close: r('#logClose'), side: r('#logPanel'), rulesTab: r('#rulesTab'), pl: r('#players') }; }"""
+  return { W: innerWidth, H: innerHeight, sw: document.documentElement.scrollWidth, menu: r('#btnMenu'), btns: r('#camBtns'), logBtn: r('#btnLog'), banner: r('.bn'), bottom: r('#bottom'), close: r('#logClose'), side: r('#logPanel'), rulesTab: r('#rulesTab'), pl: r('#players') }; }"""
 inside = lambda b, W, H: b and b['l'] >= -1 and b['t'] >= -1 and b['r'] <= W + 1 and b['b'] <= H + 1
 overlap = lambda a, b: a and b and a['l'] < b['r'] - 1 and b['l'] < a['r'] - 1 and a['t'] < b['b'] - 1 and b['t'] < a['b'] - 1
 
@@ -32,12 +32,13 @@ try:
                 pg.goto(MOCK + q); pg.wait_for_timeout(1500)
                 return pg
             pg = page('mittel_frei')
-            check(pg.locator('#camBtns button:visible').count() == 1 and pg.locator('#btnMenu').is_visible() and pg.locator('#btnSwipeCtl').is_hidden(), 'nur der Hamburger ist sichtbar (Drehen im Menü), kein Wischknopf ohne Tisch-Anzeige')
+            check(pg.locator('#camBtns button:visible').count() == 2 and pg.locator('#btnMenu').is_visible() and pg.locator('#btnLog').is_visible() and pg.locator('#btnSwipeCtl').is_hidden(), 'nur Protokoll- und Menüknopf sichtbar (kein Wischknopf ohne Tisch-Anzeige)')
             check(all(pg.locator(f'#{i}').count() == 0 for i in ('btnFit', 'btnIn', 'btnOut', 'btnHelp', 'hudMic')), 'Zoom-, Zentrier-, Hilfe- und Mikrofon-Knopf sind entfernt')
             r = pg.evaluate(RECTS)
             check(r['sw'] <= r['W'], 'keine horizontale Seitenverschiebung')
             check(inside(r['menu'], r['W'], r['H']) and inside(r['bottom'], r['W'], r['H']) and inside(r['banner'], r['W'], r['H']), 'Hamburger, Meldung und Handleiste liegen im Bild')
-            check(r['W'] - r['menu']['r'] < 20 and r['menu']['t'] < 20, 'Hamburger sitzt rechts oben in der Ecke')
+            check(r['W'] - r['btns']['r'] < 20 and r['menu']['t'] < 20, 'Menüknöpfe sitzen rechts oben in der Ecke')
+            check(r['logBtn']['r'] <= r['menu']['l'] + 1 and abs(r['logBtn']['t'] - r['menu']['t']) < 2, '„‹“ steht links neben dem Hamburger')
             check(not overlap(r['menu'], r['banner']) and not overlap(r['banner'], r['bottom']) and not overlap(r['pl'], r['bottom']) and not overlap(r['pl'], r['banner']), 'Hamburger, Meldung, Mitspieler und Handleiste überlappen nicht ' + str({k: {a: round(c) for a, c in r[k].items()} for k in ('menu', 'banner', 'pl', 'bottom') if r.get(k)}))
             compact = w <= 900 or h <= 520
             if compact:
@@ -58,11 +59,11 @@ try:
                 sc = pg.evaluate("() => ['devRow', 'build', 'hand'].map(i => { const e = document.getElementById(i); return [e.scrollWidth > e.clientWidth, getComputedStyle(e).overflowX]; })")
                 check(sc[0][1] == 'auto', 'Entwicklungskarten in der Handleiste sind wischbar')
                 check(not sc[2][0], 'Handleiste selbst scrollt nicht (Rohstoffe fest)')
-            # Schublade: über das Spielmenü aufklappen UND über „×“ im Kopf wieder einklappen
+            # Schublade: über „‹“ links vom Hamburger aufklappen UND über „×“ im Kopf wieder einklappen
             if pg.locator('#logPanel').is_hidden():
-                pg.click('#btnMenu'); pg.wait_for_timeout(250)
-                check(pg.locator('.menu-pop [data-mi="log"]').count() == 1, 'Menü bietet „Protokoll, Chat & Regeln“ zum Aufklappen an')
-                pg.click('.menu-pop [data-mi="log"]'); pg.wait_for_timeout(500)
+                check(pg.locator('#btnLog').is_visible(), '„‹“ zum Aufklappen steht neben dem Hamburger')
+                pg.click('#btnLog'); pg.wait_for_timeout(500)
+                check(pg.locator('#btnLog').is_hidden(), '„‹“ verschwindet, solange die Leiste offen ist')
             r = pg.evaluate(RECTS)
             check(inside(r['side'], r['W'], r['H']) and inside(r['close'], r['W'], r['H']), 'offen: Protokoll und Schließen-Knopf liegen im Bild')
             check(r['close']['l'] >= r['rulesTab']['r'] - 1 and r['close']['r'] <= r['side']['r'] + 1, 'Schließen-Knopf verdrängt die drei Reiter nicht')

@@ -35,7 +35,7 @@ Bei jedem Fehlerfall ändert sich der Zustand nicht. Alle Texte sind deutsch.
  host: pid,                        // darf starten
  minPlayers: 2, maxPlayers: 6, winPoints: 14,
  players: [{ id, name, color, connected, vp /*öffentliche Punkte*/, svp /*Inselpunkte (Inselbonus)*/, vpParts /*{settlements,cities,islands,islandCount,longest,largest,cards} – Punkte nach Quellen; cards nur eigene bzw. nach Spielende, sonst null; in der Lobby null*/,
-             resCount, devCount, knightsPlayed, longestRoute /*Länge*/,
+             resCount, devCount, walls /*Stadtmauern, öffentlich*/, knightsPlayed, longestRoute /*Länge*/,
              hasLongest: bool, hasLargest: bool,
              left: {road, ship, settlement, city},        // noch verfügbare Figuren
              discarding?: n,  pickingGold?: n }],          // offene Pflichten
@@ -154,7 +154,7 @@ bank: { dev: Zahl (999 = unbegrenzt), stock: {holz:n,…} }   // Bank-Vorrat je 
 phase 'lobby': hexes/fog/harbors/robber/pirate enthalten die VORSCHAU des Spielfelds (gleiche Struktur wie im Spiel) → Brett darstellen.
 stats: null | { durationSec, turns /*Züge*/, rounds /*Runden (Hauptphase)*/, aborted: bool, rolls:{"2":n,…,"12":n}, history:[{round, vp:[pid-Reihenfolge…]}],
   players:[{id,name,color,vp,svp,vpParts,built:{road,ship,settlement,city,dev},produced:{holz,lehm,wolle,getreide,erz,total},
-            tradesPlayer,tradesBank,stolenFrom,stolenBy,discarded,knights,maxRoute,discovered,robberMoves,sevens}] }   // nur phase 'ended'
+            tradesPlayer,tradesBank,stolenFrom,stolenBy,discarded,knights,maxRoute,walls,discovered,robberMoves,sevens}] }   // nur phase 'ended'
 legal.takeover: {edges:[Kante…], verts:[Ecke…]}    // übernehmbare Infrastruktur verlassener Spieler (nur wenn du am Zug im Schritt 'main' bist und noch nichts versetzt/übernommen hast)
 ```
 `winner` ist bei vom Spielleiter beendetem Spiel `null` (`stats.aborted:true`); `view.endedBy`: `'win'|'host'|null`.

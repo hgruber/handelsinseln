@@ -6,7 +6,12 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
 ### Geändert
 - **Zahlenchips in den Regeln:** Im Abschnitt „Ein Zug“ der Regeln zeigen die Würfelzahlen dieselben Chips wie auf dem Spielfeld, nur kleiner – samt goldener Fassung und roter 6 und 8 – statt einer eigenen, grob gezeichneten Reihe. Die Punkte darunter bleiben klein; der Text erklärt weiterhin ihre Bedeutung.
-- **Seitenleiste über das Spielmenü:** Protokoll, Chat und Regeln öffnen sich über den Menüpunkt „Protokoll, Chat & Regeln“ im Hamburger-Menü und schließen sich über das „×“ im Kopf der Leiste. Der bisher frei über dem Brett schwebende Ein-/Ausklapp-Pfeil entfällt; der Menüpunkt erscheint nur, wenn die Leiste aufgehen kann (nicht in der Controller-Ansicht, am Spieltisch oder solange auf dem Handy das Handelsfenster den Platz belegt).
+- **Seitenleiste über „‹“ neben dem Menü:** Protokoll, Chat und Regeln öffnen sich über den Pfeilknopf links neben dem Hamburger-Menü und schließen sich über das „×“ im Kopf der Leiste; der Knopf verschwindet, solange die Leiste offen ist. Der frühere frei über dem Brett schwebende Pfeil und der Menüeintrag entfallen. Auf dem Handy fehlt der Knopf, solange das Handelsfenster den Platz belegt; in der Controller-Ansicht und am Spieltisch ebenso.
+- **2:1-Hafenschilder** zeigen das Bild der Rohstoffkarte statt des kleinen Vektorsymbols.
+- **Drehen des Spielfelds:** Kachelbilder, Zahlen- und Hafenchips, freistehende Figuren (Siedlungen, Städte, Räuber, Piratenschiff) und die Fragezeichen im Nebel behalten ihre natürliche Ausrichtung. Straßen wählen ihr Steinbild passend zur Blickrichtung, damit die 3D-Optik stimmt.
+- **Stadtmauern** werden in den Spielerwerten und in der Spielerstatistik mit ihrer Anzahl geführt; der Regelhinweis sagt, dass die Anzahl öffentlich ist. Die Karte selbst bleibt verdeckt.
+- **Piratenschiff:** Die beiden animierten Bögen am Bug entfallen, der Schatten ist um 30° gegen den Uhrzeigersinn gedreht.
+- **Pirat und Hafenhandel:** Der Regelhinweis stellt klar, dass ein Piratenschiff den 2:1-/3:1-Handel nicht blockiert (offizielle Seefahrer-Regel; der Server handhabte es bereits so).
 
 ### Behoben
 - **Entwicklungskarten neben den Würfeln am iPhone:** In der Hochkant-Ansicht auf dem Handy bekommen die Entwicklungskarten eine eigene Zeile unter den Rohstoffen. Bisher blieben neben den Rohstoffen und der Würfelspalte nur wenige Pixel übrig, sodass die Würfel die Karten verdeckten und nur ein schmaler Streifen der Entwicklungskarten sichtbar war. Ohne Entwicklungskarten bleibt die Handleiste flach.

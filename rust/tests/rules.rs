@@ -430,6 +430,12 @@ fn punkte_nach_quellen_und_verdeckte_karten() {
     assert_eq!(x["cards"], 1);
     assert!(g.view(Some(1))["players"][0]["vpParts"]["cards"].is_null());
     assert!(g.view(None)["players"][0]["vpParts"]["cards"].is_null());
+    // Stadtmauern bleiben verdeckt, ihre Anzahl ist aber für alle sichtbar
+    g.pl_mut(0).dev.push(DevCard { id: 2, kind: "stadtmauer".to_string(), bought: 0 });
+    g.pl_mut(0).dev.push(DevCard { id: 3, kind: "stadtmauer".to_string(), bought: 0 });
+    assert_eq!(g.view(Some(0))["players"][0]["walls"], 2);
+    assert_eq!(g.view(Some(1))["players"][0]["walls"], 2);
+    assert_eq!(g.view(None)["players"][0]["walls"], 2);
 }
 
 #[test]
