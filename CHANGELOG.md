@@ -11,6 +11,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 ### Geändert
 - **Bots wählen ihr Bauziel nach Bauzeit:** Statt einer festen Reihenfolge schätzen Baumeister, Händler und Ritter für Stadt, Siedlung, Entwicklungskarte und Straße, wie viele Würfe es mit den eigenen Erträgen und dem Bankhandel noch dauert, und wählen das beste Verhältnis aus Wert und Wartezeit; die Persönlichkeit gewichtet ihre Lieblingsziele, der Ritter schätzt Entwicklungskarten höher.
 - **Bots tauschen zielgerichtet:** Für ihr Bauziel tauschen Bots mit der Bank nur noch, wenn das Ziel damit sofort bezahlbar wird oder die Hand zu voll ist; halbfertige Tausche, die bei einer 7 verloren gehen, entfallen. Gegen die bisherige Logik gewinnt der Händler jetzt rund 41 % statt 33 % der Partien, der Ritter rund 37 %; der Baumeister bleibt etwa gleich stark.
+- **Bots planen ihre Startaufstellung als Paar:** Bei der ersten Siedlung bewerten die Bots die besten Plätze zusammen mit der zweiten Siedlung. Dabei rechnen sie damit, dass die Mitspieler, die laut Aufbau-Reihenfolge dazwischen setzen, jeweils ihren besten Platz wegnehmen, und berücksichtigen, welche Rohstoffe die zweite Siedlung ergänzt. Gegen die vorherige Logik gewinnen sie dadurch rund 35 % statt 33 % der Partien.
 
 ## [1.2.2] - 2026-11-29
 

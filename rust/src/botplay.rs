@@ -218,7 +218,13 @@ pub fn bot_play(
     let free_spot = |game: &Game, x: &str| -> bool {
         !game.S.verts.contains_key(x) && game.distance_ok(x) && game.vert_touches_land(x)
     };
-    let vscore = |game: &Game, x: &str| -> f64 {
+    // Bewertung eines Bauplatzes bei gegebener eigener Produktion (für die Paarwahl im Aufbau).
+    let vscore_with = |game: &Game,
+                       x: &str,
+                       prod: &IndexMap<String, f64>,
+                       has_res: &IndexSet<String>,
+                       my_gold: bool|
+     -> f64 {
         let mut val = 0.0;
         let mut res: IndexSet<String> = IndexSet::new();
         let mut mypips: IndexMap<String, f64> = prod.clone();
@@ -255,6 +261,7 @@ pub fn bot_play(
                 .count() as f64;
         val
     };
+    let vscore = |game: &Game, x: &str| -> f64 { vscore_with(game, x, &prod, &has_res, my_gold) };
     let far_ends = |e: &str, from: &str| -> Vec<String> {
         geom::edge_verts(e).into_iter().filter(|x| x != from).collect()
     };
@@ -448,6 +455,66 @@ pub fn bot_play(
     }
     if step == "setup_settlement" {
         let spots = sarr(&legal, "settlement");
+        // Erste Siedlung: Paare bewerten. Die Gegner, die bis zur zweiten Siedlung setzen
+        // (öffentliche Reihenfolge setup.seq), nehmen nacheinander ihren besten Platz.
+        let between = game.S.setup.as_ref().and_then(|s| {
+            s.seq.as_ref().and_then(|seq| seq.iter().skip(s.i + 1).position(|&q| q == pid))
+        });
+        if let (true, Some(k)) = (mine_v.is_empty(), between) {
+            let zero: IndexMap<String, f64> = RES.iter().map(|r| (r.to_string(), 0.0)).collect();
+            let none: IndexSet<String> = IndexSet::new();
+            let mut generic: Vec<(String, f64)> =
+                spots.iter().map(|x| (x.clone(), vscore_with(game, x, &zero, &none, false))).collect();
+            generic.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
+            let mut cand: Vec<(String, f64)> = spots.iter().map(|x| (x.clone(), vscore(game, x))).collect();
+            cand.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
+            let block = |taken: &mut IndexSet<String>, x: &str| {
+                taken.insert(x.to_string());
+                for n in geom::vert_neighbors(x) {
+                    taken.insert(n);
+                }
+            };
+            let mut best: Option<(String, f64)> = None;
+            for (a, va) in cand.iter().take(10) {
+                let mut taken: IndexSet<String> = IndexSet::new();
+                block(&mut taken, a);
+                let mut n = 0;
+                for (x, _) in &generic {
+                    if n >= k {
+                        break;
+                    }
+                    if !taken.contains(x) {
+                        block(&mut taken, x);
+                        n += 1;
+                    }
+                }
+                let mut prod2 = prod.clone();
+                let mut has2 = has_res.clone();
+                let mut gold2 = my_gold;
+                for h in geom::vert_hexes(a) {
+                    if let Some(hx) = game.S.hexes.get(&h) {
+                        if let Some(rr) = terrain_res(&hx.t) {
+                            *prod2.get_mut(rr).unwrap() += pips(hx.n);
+                            has2.insert(rr.to_string());
+                        } else if hx.t == "gold" {
+                            gold2 = true;
+                        }
+                    }
+                }
+                let vb = spots
+                    .iter()
+                    .filter(|x| !taken.contains(*x))
+                    .map(|x| vscore_with(game, x, &prod2, &has2, gold2))
+                    .fold(0.0, f64::max);
+                let sc = va + vb;
+                if best.as_ref().map(|b| sc > b.1).unwrap_or(true) {
+                    best = Some((a.clone(), sc));
+                }
+            }
+            if let Some((x, _)) = best {
+                return act(game, pid, &bm, serde_json::json!({"type": "place_settlement", "v": x}));
+            }
+        }
         let best = best_of(&spots, |x| vscore(game, x));
         if let Some(x) = best {
             return act(game, pid, &bm, serde_json::json!({"type": "place_settlement", "v": x}));
