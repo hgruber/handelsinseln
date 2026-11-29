@@ -1166,7 +1166,6 @@
     const dv = Lobby.deviations(v.settings); setHTML($('rulesList'), `<h4 class="rl-h">Einstellungen dieser Partie</h4>${Lobby.deviationsHTML(v.settings)}<h4 class="rl-h">Spielregeln</h4>${Regeln.html()}`); $('rulesTab').textContent = dv.length ? `Regeln (${dv.length})` : 'Regeln';
     logEl.hidden = st.tab !== 'log'; chatEl.hidden = st.tab !== 'chat'; $('rulesList').hidden = st.tab !== 'rules';
     document.querySelectorAll('#logPanel .tabbtn').forEach((b) => b.classList.toggle('on', b.dataset.tab === st.tab));
-    $('sideToggle').textContent = st.logOpen ? '›' : '‹';
   }
 
   // ======================================================================================
@@ -1385,7 +1384,7 @@
     else if (st.openPc != null) setOpenPc(null);
   });
   compactMQ.addEventListener('change', () => { st.openPc = null; if (V() && V().phase !== 'lobby') { renderPlayers(V()); renderBuild(V()); } });
-  $('sideToggle').addEventListener('click', () => { st.logOpen = !st.logOpen; renderHUD(V()); });
+  $('logClose').addEventListener('click', () => { st.logOpen = false; renderHUD(V()); $('btnMenu').focus(); });
   document.querySelectorAll('#logPanel .tabbtn').forEach((b) => b.addEventListener('click', () => { st.tab = b.dataset.tab; renderLog(V()); const l = $(st.tab === 'log' ? 'logList' : st.tab === 'chat' ? 'chatList' : 'rulesList'); l.scrollTop = l.scrollHeight; }));
   $('chatForm').addEventListener('submit', async (e) => {
     e.preventDefault(); const t = $('chatIn').value.trim(); if (!t) return;
@@ -1408,6 +1407,7 @@
     $('nameIn').value = localStorage.getItem('handelsinseln.name') || '';
     st.color = localStorage.getItem('handelsinseln.color') || null;
     const ctx = { vpTip, vpIcons, get mockLogin() { return st.loginMock; }, tableOn: () => !!st.tableOn, ctl: () => st.ctl, toggleCtl,
+      logOpen: () => st.logOpen, logBlocked: () => compact() && !!$('tradeDock').innerHTML, openLog: () => { st.logOpen = true; if (V()) renderHUD(V()); $('logClose').focus(); },
       ctlOn: () => { st.ctlPref = true; localStorage.setItem('handelsinseln.ctl', '1'); if (V()) syncCtl(V()); },
       view: V, act, post, toast, esc, Art, avatar, colorOf, setHTML, joined, leave: leaveGame, token: () => st.token, showLogin: () => showScreens(), help: () => { st.modal = 'help'; renderModal(V()); }, fit: () => fit(false), rotate: (d) => rotateBy(d),
       onChange: () => { renderVoiceUI(); } };

@@ -219,15 +219,15 @@ input:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(232, 185, 90
 #side > * { pointer-events: auto; }
 #hud:not(.side-open) #side { display: none; }
 #hud:not(.log-open) #logPanel { display: none; }
-#sideToggle { position: fixed; right: 0; top: 46%; width: 24px; height: 56px; border: 1px solid var(--line); border-right: 0; border-radius: 10px 0 0 10px; background: var(--glass); color: var(--gold2); font-size: 20px; padding: 0; }
-.side-open #sideToggle { right: 396px; }
 #tradeDock { display: flex; flex-direction: column; gap: 10px; max-height: 70%; overflow: auto; scrollbar-width: thin; }
 #tradeDock:empty { display: none; }
 #tradeDock > * { flex: none; } /* Panels behalten ihre Höhe, das Dock scrollt (Safari ließ sie sonst schrumpfen und schnitt sie ab) */
 #logPanel { flex: 1; min-height: 120px; display: flex; flex-direction: column; overflow: hidden; }
 #logPanel header { display: flex; border-bottom: 1px solid var(--line); }
-.tabbtn { flex: 1; background: none; border: 0; padding: 10px; font: 700 13px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); border-bottom: 2px solid transparent; position: relative; }
+.tabbtn { flex: 1; min-width: 0; white-space: nowrap; background: none; border: 0; padding: 10px 8px; font: 700 13px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); border-bottom: 2px solid transparent; position: relative; }
 .tabbtn.on { color: var(--gold2); border-bottom-color: var(--gold); }
+.logclose { flex: none; width: 36px; padding: 0; border: 0; background: none; color: var(--muted); font-size: 22px; line-height: 1; }
+.logclose:hover, .logclose:focus-visible { color: var(--gold2); background: rgba(255, 255, 255, .08); }
 #chatDot { position: absolute; top: 9px; right: 30%; width: 9px; height: 9px; border-radius: 50%; background: var(--red); }
 .scroll { flex: 1; overflow-y: auto; padding: 8px 12px; scrollbar-width: thin; scrollbar-color: #3a5276 transparent; }
 .le { display: flex; gap: 8px; align-items: flex-start; padding: 4px 0; font-size: 13.5px; border-bottom: 1px solid rgba(255, 255, 255, .04); }
@@ -427,6 +427,14 @@ input:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(232, 185, 90
   .die { width: 44px; height: 44px; } .f1 { transform: translateZ(22px); } .f6 { transform: rotateY(180deg) translateZ(22px); } .f3 { transform: rotateY(90deg) translateZ(22px); } .f4 { transform: rotateY(-90deg) translateZ(22px); } .f2 { transform: rotateX(90deg) translateZ(22px); } .f5 { transform: rotateX(-90deg) translateZ(22px); }
   #side { width: 320px; } #bottom { grid-template-columns: minmax(0, 1fr) auto; } #dicebox { grid-column: 1 / 3; justify-content: flex-end; }
 }
+/* Schmaleres Protokoll (320/340 px): der Schließen-Knopf darf die drei Reiter nicht beschneiden */
+@media (max-width: 1250px), (max-height: 520px) {
+  #logPanel .tabbtn { font-size: 12px; letter-spacing: .02em; padding: 10px 3px; }
+}
+@media (max-width: 350px) {
+  #logPanel .tabbtn { font-size: 11px; padding: 10px 2px; }
+  .logclose { width: 34px; }
+}
 /* Kompakt (Handy, kleines Tablet, Querformat): Hamburger links oben, Mitspieler nur als kleine Logos (Antippen zeigt Werte),
    Karten und Bauknöpfe in schmalen Leisten zum Wischen, Protokoll/Chat als Schublade von rechts. */
 @media (max-width: 900px), (max-height: 520px) {
@@ -451,9 +459,7 @@ input:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(232, 185, 90
 
   /* unten: Leiste samt Punkte-Lasche und (iPhone) Home-Balken frei lassen, sonst schiebt sich die Leiste über den Handel */
   #side { top: calc(54px + env(safe-area-inset-top)); bottom: calc(var(--bh) + 48px + env(safe-area-inset-bottom)); right: 8px; width: var(--sw); }
-  #sideToggle { width: 26px; height: 64px; top: 56%; }
   #side:has(#tradeDock:not(:empty)) #logPanel { display: none; } #tradeDock { max-height: none; flex: 0 1 auto; min-height: 0; }
-  .side-open #sideToggle { right: calc(var(--sw) + 8px); }
 
   #bottom { left: 6px; right: 6px; bottom: calc(6px + env(safe-area-inset-bottom)); min-height: 0; padding: 6px 8px; gap: 4px 8px; border-radius: 16px;
     grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "hand dice" "build build"; align-items: center; }
@@ -567,7 +573,7 @@ body.moving .glass, body.moving .ibtn, body.moving .bn, body.moving .pc, body.mo
    Das Handy ist nur Steuerung: kein Spielfeld, die Bedienung füllt den Bildschirm. Das Spielfeld zeigt die Tisch-Anzeige (Zuschauer).
    Vier feste Zonen von oben nach unten: Meldung, Pflichtschritt, Handelsfenster, Bedienung. Keine Schicht liegt über der anderen;
    das Handelsfenster ist ein eigener, begrenzter Bereich (scrollt notfalls in sich, nie das ganze HUD). */
-body.ctl #board, body.ctl #sideToggle { display: none !important; }
+body.ctl #board { display: none !important; }
 body.ctl { overflow: hidden; }
 body.ctl #hud { display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; grid-template-areas: "banner" "arm" "trade" "bottom";
   gap: 6px; overflow: hidden; height: 100vh; height: 100dvh; pointer-events: auto;

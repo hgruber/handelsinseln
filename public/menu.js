@@ -106,6 +106,7 @@
       rotL: '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M5,12 A7,7 0 1 0 8,6.2 M8,2.5 V6.5 H4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
       rotR: '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M19,12 A7,7 0 1 1 16,6.2 M16,2.5 V6.5 H20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
       tbl: '<svg viewBox="0 0 24 24" width="18" height="18"><rect x="3" y="4" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8,20 H16 M12,16 V20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+      log: '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M4,5 H20 V16 H10 L6,19.5 V16 H4 Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8,9 H16 M8,12.5 H13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
     };
     // Karte drehen: immer über das Menü (keine eigenen Knöpfe neben dem Menü)
     const rot = item('rotL', I.rotL, 'Karte links drehen') + item('rotR', I.rotR, 'Karte rechts drehen');
@@ -113,6 +114,7 @@
     if (v.watch) { // Zuschauer: kein Sprachchat, kein Chat, keine Spielleiter-Funktionen
       pop.innerHTML = item('settings', I.info, 'Einstellungen ansehen') + item('sound', I.sound, root.Sound.enabled() ? 'Töne ausschalten' : 'Töne einschalten') + item('fit', I.fit, 'Brett zentrieren') + item('bg', I.bg, 'Hintergrund …') + rot + item('help', I.help, 'Hilfe &amp; Spielregeln') + '<hr>' + item('leave', I.exit, 'Zuschauen beenden', 'danger');
     } else pop.innerHTML = item('settings', I.info, 'Einstellungen ansehen') +
+      (!C.tableOn() && !C.ctl() && !C.logOpen() && !C.logBlocked() ? item('log', I.log, 'Protokoll, Chat &amp; Regeln') : '') +
       item('voice', I.mic, joined ? 'Sprachchat verlassen' : 'Sprachchat beitreten') +
       (joined ? item('mute', I.mic, V.micOn() ? 'Mikrofon stummschalten' : 'Mikrofon einschalten') + item('voicepanel', I.mic, 'Sprachchat-Einstellungen …') : '') +
       (host && running ? item('flow', I.flow, 'Auto Ablauf: ' + (v.settings && v.settings.dice === 'auto' ? 'Auto → Manuell' : 'Manuell → Auto')) : '') +
@@ -138,6 +140,7 @@
     if (id === 'rotL' || id === 'rotR') { C.rotate(id === 'rotL' ? -60 : 60); return; } // Menü bleibt offen: mehrmals drehen
     closeMenu();
     if (id === 'settings') showSettings();
+    else if (id === 'log') C.openLog();
     else if (id === 'voice') { root.Voice.isJoined() ? root.Voice.leave(false) : root.Voice.join(); }
     else if (id === 'mute') root.Voice.toggleMute();
     else if (id === 'voicepanel') showVoice();

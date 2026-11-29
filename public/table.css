@@ -1,6 +1,6 @@
 /* Digitaler Spieltisch (body.table): Spielfeld füllt den Bildschirm, pro Spieler ein Platz am Rand, zur Sitzposition gedreht.
    Platz = [Menü/Handel] über [öffentliche Zeile] über [geheimer Bereich]; alles in Blickrichtung des Spielers (oben = zur Tischmitte). */
-body.table #players, body.table #side, body.table #sideToggle, body.table #banner, body.table #bottom { display: none !important; }
+body.table #players, body.table #side, body.table #banner, body.table #bottom { display: none !important; }
 #seats { position: fixed; inset: 0; pointer-events: none; z-index: 14; }
 .seat { --sw: min(560px, 80vw); position: absolute; width: var(--sw); pointer-events: auto; display: flex; flex-direction: column; align-items: stretch; gap: 6px; transform-origin: 0 0; }
 .seat.s-bl, .seat.s-br, .seat.s-tl, .seat.s-tr { --sw: min(560px, 46vw); }

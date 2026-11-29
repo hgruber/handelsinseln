@@ -4,6 +4,9 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
 ## [Unveröffentlicht]
 
+### Geändert
+- **Seitenleiste über das Spielmenü:** Protokoll, Chat und Regeln öffnen sich über den Menüpunkt „Protokoll, Chat & Regeln“ im Hamburger-Menü und schließen sich über das „×“ im Kopf der Leiste. Der bisher frei über dem Brett schwebende Ein-/Ausklapp-Pfeil entfällt; der Menüpunkt erscheint nur, wenn die Leiste aufgehen kann (nicht in der Controller-Ansicht, am Spieltisch oder solange auf dem Handy das Handelsfenster den Platz belegt).
+
 ### Behoben
 - **Entwicklungskarten neben den Würfeln am iPhone:** In der Hochkant-Ansicht auf dem Handy bekommen die Entwicklungskarten eine eigene Zeile unter den Rohstoffen. Bisher blieben neben den Rohstoffen und der Würfelspalte nur wenige Pixel übrig, sodass die Würfel die Karten verdeckten und nur ein schmaler Streifen der Entwicklungskarten sichtbar war. Ohne Entwicklungskarten bleibt die Handleiste flach.
 

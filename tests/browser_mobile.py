@@ -16,7 +16,7 @@ MOCK = f'http://localhost:{MOCK_PORT}/?mock='
 SIZES = {'Handy hoch': (390, 780, True), 'Handy klein': (360, 640, True), 'Handy quer': (844, 390, True), 'Desktop': (1440, 900, False)}
 
 RECTS = """() => { const r = (s) => { const e = document.querySelector(s); if (!e || e.offsetParent === null && getComputedStyle(e).position !== 'fixed') return null; const b = e.getBoundingClientRect(); return b.width ? {l: b.left, t: b.top, r: b.right, b: b.bottom} : null; };
-  return { W: innerWidth, H: innerHeight, sw: document.documentElement.scrollWidth, menu: r('#btnMenu'), banner: r('.bn'), bottom: r('#bottom'), toggle: r('#sideToggle'), side: r('#logPanel'), pl: r('#players') }; }"""
+  return { W: innerWidth, H: innerHeight, sw: document.documentElement.scrollWidth, menu: r('#btnMenu'), banner: r('.bn'), bottom: r('#bottom'), close: r('#logClose'), side: r('#logPanel'), rulesTab: r('#rulesTab'), pl: r('#players') }; }"""
 inside = lambda b, W, H: b and b['l'] >= -1 and b['t'] >= -1 and b['r'] <= W + 1 and b['b'] <= H + 1
 overlap = lambda a, b: a and b and a['l'] < b['r'] - 1 and b['l'] < a['r'] - 1 and a['t'] < b['b'] - 1 and b['t'] < a['b'] - 1
 
@@ -58,15 +58,18 @@ try:
                 sc = pg.evaluate("() => ['devRow', 'build', 'hand'].map(i => { const e = document.getElementById(i); return [e.scrollWidth > e.clientWidth, getComputedStyle(e).overflowX]; })")
                 check(sc[0][1] == 'auto', 'Entwicklungskarten in der Handleiste sind wischbar')
                 check(not sc[2][0], 'Handleiste selbst scrollt nicht (Rohstoffe fest)')
-            # Schublade: aufklappen UND wieder einklappen (Pfeil muss immer im Bild und anklickbar sein)
-            if pg.locator('#logPanel').is_hidden(): pg.evaluate("document.getElementById('sideToggle').click()"); pg.wait_for_timeout(500)
+            # Schublade: über das Spielmenü aufklappen UND über „×“ im Kopf wieder einklappen
+            if pg.locator('#logPanel').is_hidden():
+                pg.click('#btnMenu'); pg.wait_for_timeout(250)
+                check(pg.locator('.menu-pop [data-mi="log"]').count() == 1, 'Menü bietet „Protokoll, Chat & Regeln“ zum Aufklappen an')
+                pg.click('.menu-pop [data-mi="log"]'); pg.wait_for_timeout(500)
             r = pg.evaluate(RECTS)
-            check(inside(r['toggle'], r['W'], r['H']) and inside(r['side'], r['W'], r['H']), 'offen: Pfeil und Protokoll liegen im Bild')
-            check(not overlap(r['toggle'], r['side']), 'offen: Pfeil verdeckt das Protokoll nicht')
+            check(inside(r['side'], r['W'], r['H']) and inside(r['close'], r['W'], r['H']), 'offen: Protokoll und Schließen-Knopf liegen im Bild')
+            check(r['close']['l'] >= r['rulesTab']['r'] - 1 and r['close']['r'] <= r['side']['r'] + 1, 'Schließen-Knopf verdrängt die drei Reiter nicht')
             pg.screenshot(path=f'{SHOTS}/mobil_{name.replace(" ", "_")}_offen.png')
-            pg.mouse.click((r['toggle']['l'] + r['toggle']['r']) / 2, (r['toggle']['t'] + r['toggle']['b']) / 2) if not touch else pg.touchscreen.tap((r['toggle']['l'] + r['toggle']['r']) / 2, (r['toggle']['t'] + r['toggle']['b']) / 2)
+            pg.mouse.click((r['close']['l'] + r['close']['r']) / 2, (r['close']['t'] + r['close']['b']) / 2) if not touch else pg.touchscreen.tap((r['close']['l'] + r['close']['r']) / 2, (r['close']['t'] + r['close']['b']) / 2)
             pg.wait_for_timeout(500)
-            check(pg.locator('#logPanel').is_hidden(), 'Antippen des Pfeils klappt das Protokoll wieder ein')
+            check(pg.locator('#logPanel').is_hidden(), '„×“ im Protokoll-Kopf klappt die Schublade wieder ein')
             pg.screenshot(path=f'{SHOTS}/mobil_{name.replace(" ", "_")}.png')
             pg.close()
 

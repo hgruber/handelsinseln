@@ -70,7 +70,7 @@
   function parkAll() {
     $('bottom').appendChild($('build')); $('bottom').appendChild($('dicebox'));
     $('side').insertBefore($('tradeDock'), $('side').firstChild);
-    $('hud').insertBefore($('camBtns'), $('sideToggle'));
+    $('hud').insertBefore($('camBtns'), $('side'));
   }
 
   function layout(v) {
@@ -265,7 +265,7 @@
     if (!on) return;
     on = false; key = ''; seenLog = null;
     const hud = $('hud'), b = $('bottom');
-    hud.insertBefore($('camBtns'), $('sideToggle'));
+    hud.insertBefore($('camBtns'), $('side'));
     b.insertBefore($('build'), $('score')); b.insertBefore($('dicebox'), $('score'));
     $('side').insertBefore($('tradeDock'), $('side').firstChild);
     if ($('seatAsk')) $('seatAsk').remove();
