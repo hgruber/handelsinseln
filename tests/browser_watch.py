@@ -83,7 +83,7 @@ try:
         W.screenshot(path=f'{SHOTS}/watch-rotated.png')
         W.click('.menu-pop [data-mi="rotL"]'); wait_until(lambda: transform() == ang0, timeout=15)  # das Menü bleibt zum mehrfachen Drehen offen
         items = W.eval_on_selector_all('.menu-pop [data-mi]', 'els => els.map(e => e.dataset.mi)')
-        check(items == ['settings', 'sound', 'fit', 'bg', 'rotL', 'rotR', 'help', 'leave'], f'Zuschauer-Menü ohne Sprachchat/Spielleiter-Funktionen: {items}')
+        check(items == ['settings', 'sound', 'bg', 'rotL', 'fit', 'rotR', 'help', 'leave'], f'Zuschauer-Menü ohne Sprachchat/Spielleiter-Funktionen: {items}')
         W.keyboard.press('Escape'); W.mouse.click(5, 5)
 
         print('Server: Sicht, Rechte, Limit')
