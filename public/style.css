@@ -488,6 +488,19 @@ input:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(232, 185, 90
   #conn { bottom: calc(var(--bh) + 20px); }
   .helpgrid { grid-template-columns: 1fr; } .card { padding: 24px 20px; }
 }
+/* Handy hoch: Entwicklungskarten bekommen eine eigene Zeile unter den Rohstoffen. Neben Rohstoffen und
+   Würfelspalte blieben in einer Zeile nur wenige Pixel, sodass die Würfel die Karten verdeckten. */
+@media (max-width: 900px) and (min-height: 521px) {
+  :root { --bh: 214px; }
+  #hand { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0; }
+  #resRow { justify-self: start; padding: 6px 0 4px 2px; }
+  #devRow { width: 100%; margin: 0; padding: 2px 16px 4px 2px; }
+  #devRow:has(> .muted) { display: none; } /* ohne Karten keine leere Zeile */
+}
+/* Sehr schmale Bildschirme: Rohstoffkarten etwas schmaler, damit sie neben der Würfelspalte Platz haben */
+@media (max-width: 340px) and (min-height: 521px) {
+  #resRow { gap: 2px; } .rcard { width: 32px; } .rcard .face svg { width: 24px; height: 24px; }
+}
 /* Querformat am Handy: Handkarten, Bauknöpfe und Würfel in einer Zeile, damit das Brett Platz behält */
 @media (max-height: 520px) and (min-width: 600px) {
   :root { --bh: 84px; }

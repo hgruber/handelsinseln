@@ -41,7 +41,7 @@ try:
             check(not overlap(r['menu'], r['banner']) and not overlap(r['banner'], r['bottom']) and not overlap(r['pl'], r['bottom']) and not overlap(r['pl'], r['banner']), 'Hamburger, Meldung, Mitspieler und Handleiste überlappen nicht ' + str({k: {a: round(c) for a, c in r[k].items()} for k in ('menu', 'banner', 'pl', 'bottom') if r.get(k)}))
             compact = w <= 900 or h <= 520
             if compact:
-                check(r['bottom']['b'] - r['bottom']['t'] <= (100 if h < 520 else 160), 'Handleiste ist niedrig (' + str(round(r['bottom']['b'] - r['bottom']['t'])) + ' px)')
+                check(r['bottom']['b'] - r['bottom']['t'] <= (100 if h < 520 else 220), 'Handleiste ist niedrig (' + str(round(r['bottom']['b'] - r['bottom']['t'])) + ' px)')
                 sz = pg.eval_on_selector_all('#players .pc', 'e => e.map(x => Math.round(x.getBoundingClientRect().width))')
                 check(sz and max(sz) <= 44, f'Mitspieler sind kleine Logos ({sz})')
                 check(not pg.locator('#players .pc .info').first.is_visible(), 'Werte der Mitspieler sind zunächst verborgen')
@@ -49,10 +49,12 @@ try:
                 check(pg.locator('#players .pc.open .info').is_visible(), 'Antippen zeigt die Werte')
                 pg.tap('.bn'); pg.wait_for_timeout(300)
                 check(pg.locator('#players .pc.open').count() == 0, 'Tippen daneben blendet sie wieder aus')
-                fit = pg.evaluate("() => { const b = document.getElementById('build'), bb = [...b.children].map(e => e.getBoundingClientRect()); const rc = [...document.querySelectorAll('#resRow .rcard')].map(e => e.getBoundingClientRect()), hd = document.getElementById('hand').getBoundingClientRect(), dc = document.getElementById('dicebox').getBoundingClientRect(); return { n: bb.length, buildFits: b.scrollWidth <= b.clientWidth + 1 && bb.every(x => x.right <= innerWidth && x.left >= 0), res: rc.length, resFit: rc.every(x => x.right <= hd.right + 1), diceFits: dc.right <= innerWidth && dc.left >= 0 }; }")
+                fit = pg.evaluate("() => { const b = document.getElementById('build'), bb = [...b.children].map(e => e.getBoundingClientRect()); const rc = [...document.querySelectorAll('#resRow .rcard')].map(e => e.getBoundingClientRect()), hd = document.getElementById('hand').getBoundingClientRect(), dc = document.getElementById('dicebox').getBoundingClientRect(), dv = document.getElementById('devRow').getBoundingClientRect(); return { n: bb.length, buildFits: b.scrollWidth <= b.clientWidth + 1 && bb.every(x => x.right <= innerWidth && x.left >= 0), res: rc.length, resFit: rc.every(x => x.right <= hd.right + 1), diceFits: dc.right <= innerWidth && dc.left >= 0, devW: dv.width, devRight: dv.right, diceLeft: dc.left }; }")
                 check(fit['n'] >= 6 and fit['buildFits'], f"alle {fit['n']} Bauknöpfe passen ohne Scrollen in die Leiste")
                 check(fit['res'] == 5 and fit['resFit'], 'alle 5 Rohstoffkarten sind ohne Scrollen sichtbar')
                 check(fit['diceFits'], 'Würfel und Hauptknopf liegen im Bild')
+                check(fit['devW'] >= (120 if h >= 521 else 40), 'Entwicklungskarten haben neben den Würfeln Platz (' + str(round(fit['devW'])) + ' px)')
+                check(fit['devRight'] <= fit['diceLeft'] + 1, 'Würfel überlagern die Entwicklungskarten nicht')
                 sc = pg.evaluate("() => ['devRow', 'build', 'hand'].map(i => { const e = document.getElementById(i); return [e.scrollWidth > e.clientWidth, getComputedStyle(e).overflowX]; })")
                 check(sc[0][1] == 'auto', 'Entwicklungskarten in der Handleiste sind wischbar')
                 check(not sc[2][0], 'Handleiste selbst scrollt nicht (Rohstoffe fest)')

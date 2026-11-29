@@ -4,6 +4,9 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
 ## [Unveröffentlicht]
 
+### Behoben
+- **Entwicklungskarten neben den Würfeln am iPhone:** In der Hochkant-Ansicht auf dem Handy bekommen die Entwicklungskarten eine eigene Zeile unter den Rohstoffen. Bisher blieben neben den Rohstoffen und der Würfelspalte nur wenige Pixel übrig, sodass die Würfel die Karten verdeckten und nur ein schmaler Streifen der Entwicklungskarten sichtbar war. Ohne Entwicklungskarten bleibt die Handleiste flach.
+
 ## [1.2.1] - 2026-11-28
 
 ### Hinzugefügt
