@@ -4,6 +4,14 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
 ## [Unveröffentlicht]
 
+### Hinzugefügt
+- **Bot-Stärke:** Neue Einstellung „Bot-Stärke“ (Seitenleiste „Regeln“, Abschnitt Ablauf; auch im Spiel änderbar) mit Leicht, Mittel und Stark (Standard). Auf Leicht und Mittel macht ein Teil der Entscheidungen der Bots nur einfache Züge; im Dreikampf derselben Persönlichkeit gewinnt Stark rund 68 %, Mittel rund 25 % und Leicht rund 7 % der Partien. Der Auto-Modus für Abwesende bleibt unverändert. Ältere Spielstände laden mit „Stark“.
+- **Bot-Arena:** Das Binary `arena` (`rust/target/release/arena --help`) spielt Partien nur mit Bots ohne Server, rotiert die Sitzreihenfolge und zeigt Siegquoten, Durchschnittspunkte und Züge je Partie. Einstellbar sind Zahl der Partien, Seed, Spielertypen samt Stärke je Platz (`ritter/leicht`) und ein Regel-Patch wie in der Lobby.
+
+### Geändert
+- **Bots wählen ihr Bauziel nach Bauzeit:** Statt einer festen Reihenfolge schätzen Baumeister, Händler und Ritter für Stadt, Siedlung, Entwicklungskarte und Straße, wie viele Würfe es mit den eigenen Erträgen und dem Bankhandel noch dauert, und wählen das beste Verhältnis aus Wert und Wartezeit; die Persönlichkeit gewichtet ihre Lieblingsziele, der Ritter schätzt Entwicklungskarten höher.
+- **Bots tauschen zielgerichtet:** Für ihr Bauziel tauschen Bots mit der Bank nur noch, wenn das Ziel damit sofort bezahlbar wird oder die Hand zu voll ist; halbfertige Tausche, die bei einer 7 verloren gehen, entfallen. Gegen die bisherige Logik gewinnt der Händler jetzt rund 41 % statt 33 % der Partien, der Ritter rund 37 %; der Baumeister bleibt etwa gleich stark.
+
 ## [1.2.2] - 2026-11-29
 
 ### Hinzugefügt

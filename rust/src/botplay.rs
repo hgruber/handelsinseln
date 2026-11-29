@@ -23,6 +23,8 @@ struct Persona {
     offers: u32,
     knight: &'static str,
     trust: bool,
+    /// Wert einer Entwicklungskarte als Ziel (Stadt/Siedlung ≈ 1,4–1,7).
+    dev_val: f64,
 }
 
 fn persona(kind: &str) -> Persona {
@@ -38,6 +40,7 @@ fn persona(kind: &str) -> Persona {
             offers: 3,
             knight: "bedarf",
             trust: true,
+            dev_val: 0.5,
         },
         "ritter" => Persona {
             res_w: [0.9, 0.9, 1.15, 1.2, 1.2],
@@ -50,6 +53,7 @@ fn persona(kind: &str) -> Persona {
             offers: 1,
             knight: "immer",
             trust: false,
+            dev_val: 1.1,
         },
         _ => Persona {
             res_w: [1.1, 1.1, 0.95, 1.05, 1.0],
@@ -62,6 +66,7 @@ fn persona(kind: &str) -> Persona {
             offers: 1,
             knight: "bedarf",
             trust: false,
+            dev_val: 0.5,
         },
     }
 }
@@ -149,6 +154,15 @@ pub fn bot_play(
     };
     if game.S.phase != "setup" && game.S.phase != "main" {
         return Ok(false);
+    }
+    // Bot-Stärke: auf leicht/mittel trifft ein Teil der Entscheidungen der einfache Testspieler (bot.rs).
+    let noise = match game.S.settings.bot_level.as_str() {
+        "leicht" => 0.5,
+        "mittel" => 0.2,
+        _ => 0.0,
+    };
+    if noise > 0.0 && r(rnd) < noise {
+        return crate::bot::bot_act(game, pid, rnd, false);
     }
     let p = persona(&kind);
     let v = game.view(Some(pid));
@@ -265,7 +279,77 @@ pub fn bot_play(
     let legal = obj(&v, "legal").clone();
     let left_fig = game.left(pid);
     let step = v.get("step").and_then(|s| s.as_str()).unwrap_or("").to_string();
-    let goal = goal_info(&v, &p, &legal, &left_fig);
+    // Ziel nach Bauzeit: Würfe bis bezahlbar (eigene Erträge, Überschuss über die Bank),
+    // gewichtet mit dem Wert des Ziels und der Vorliebe der Persönlichkeit.
+    let rates_v = obj(&v, "rates").clone();
+    let rate_of = |r: &str| -> f64 { rates_v.get(r).and_then(|x| x.as_f64()).unwrap_or(4.0) };
+    let eta = |need: &IndexMap<String, u32>| -> f64 {
+        for t in 0..=40 {
+            let tf = t as f64;
+            let (mut missing, mut tradable) = (0.0, 0.0);
+            for r in RES {
+                let have = hget(&hand, r) + prod.get(r).copied().unwrap_or(0.0) / 36.0 * tf;
+                let n = need.get(r).copied().unwrap_or(0) as f64;
+                if have < n {
+                    missing += n - have;
+                } else {
+                    tradable += ((have - n) / rate_of(r)).floor();
+                }
+            }
+            if missing <= tradable + 1e-9 {
+                return tf;
+            }
+        }
+        40.0
+    };
+    let pick_goal = |game: &Game| -> Option<(&'static str, IndexMap<String, u32>)> {
+        let spots_l = sarr(&legal, "settlement");
+        let spots = !spots_l.is_empty() && left_fig.settlement > 0;
+        let mut best: Option<(&'static str, f64)> = None;
+        for (i, g) in p.goals.iter().enumerate() {
+            let value = match *g {
+                "settlement" if spots => {
+                    1.0 + 0.04 * spots_l.iter().map(|x| vscore(game, x)).fold(0.0, f64::max)
+                }
+                "city" if left_fig.city > 0 && !sarr(&legal, "city").is_empty() => {
+                    let pp = sarr(&legal, "city")
+                        .iter()
+                        .map(|x| {
+                            geom::vert_hexes(x)
+                                .iter()
+                                .filter_map(|h| game.S.hexes.get(h))
+                                .filter(|h| terrain_res(&h.t).is_some())
+                                .map(|h| pips(h.n))
+                                .sum::<f64>()
+                        })
+                        .fold(0.0, f64::max);
+                    1.0 + 0.04 * pp
+                }
+                "dev" if v.get("bank").and_then(|b| b.get("dev")).and_then(|x| x.as_f64()).unwrap_or(0.0) > 0.0 => p.dev_val,
+                "road" if !spots && left_fig.road > 0 && !sarr(&legal, "road").is_empty() => {
+                    0.4 + 0.03 * sarr(&legal, "road").iter().map(|e| edge_value(game, e)).fold(0.0, f64::max)
+                }
+                _ => continue,
+            };
+            let pref = [1.15, 1.05, 0.95, 0.85][i];
+            let sc = value * pref / (eta(&cost_map(g)) + 2.0);
+            if best.map(|b| sc > b.1).unwrap_or(true) {
+                best = Some((*g, sc));
+            }
+        }
+        best.map(|(g, _)| (g, cost_map(g)))
+    };
+    // Nur rechnen, wenn der Bot etwas entscheiden muss (spart die Bewertung in fremden Zügen).
+    let me_key = pid.to_string();
+    let pend = obj(&v, "pending");
+    let must = game.S.sbp.as_ref().and_then(|s| s.pid).unwrap_or(game.S.turn) == pid
+        || pend.get("discard").and_then(|d| d.get(&me_key)).is_some()
+        || pend.get("gold").and_then(|d| d.get(&me_key)).is_some()
+        || opt_obj(&v, "trade").is_some();
+    if !must {
+        return Ok(false);
+    }
+    let goal = pick_goal(game);
     let keep_need = |goal: &Option<(&'static str, IndexMap<String, u32>)>| -> IndexMap<String, u32> {
         goal.as_ref().map(|(_, c)| c.clone()).unwrap_or_default()
     };
@@ -539,8 +623,7 @@ pub fn bot_play(
         return Ok(false);
     }
     let afford = obj(&v, "afford").clone();
-    let left = left_fig;
-    let goal = goal_info(&v, &p, &legal, &left);
+    let left = &left_fig;
     let deficit: Vec<String> = match &goal {
         Some((_, need)) => RES
             .iter()
@@ -742,7 +825,8 @@ pub fn bot_play(
     let rates = obj(&v, "rates").clone();
     let rate = |r: &str| -> f64 { rates.get(r).and_then(|x| x.as_f64()).unwrap_or(4.0) };
     let bank_ok = |r: &str| stock(r) > 0.0;
-    if !sbp && goal.is_some() && !deficit.is_empty() && bm.bank < 8 {
+    let reach_now = goal.as_ref().map(|(_, n)| eta(n) == 0.0).unwrap_or(false);
+    if !sbp && goal.is_some() && !deficit.is_empty() && bm.bank < 8 && (reach_now || crowded) {
         let need = goal.as_ref().map(|(_, n)| n.clone()).unwrap_or_default();
         let give_c: Vec<String> = RES
             .iter()
@@ -869,32 +953,3 @@ fn cost_get(c: &IndexMap<String, u32>, r: &&str) -> f64 {
     c.get(*r).copied().unwrap_or(0) as f64
 }
 
-fn goal_info(
-    v: &Value,
-    p: &Persona,
-    legal: &serde_json::Map<String, Value>,
-    left: &crate::game::Left,
-) -> Option<(&'static str, IndexMap<String, u32>)> {
-    let spots = !sarr(legal, "settlement").is_empty() && left.settlement > 0;
-    for g in p.goals {
-        if g == "settlement" && spots {
-            return Some(("settlement", cost_map("settlement")));
-        }
-        if g == "city" && !sarr(legal, "city").is_empty() && left.city > 0 {
-            return Some(("city", cost_map("city")));
-        }
-        if g == "dev"
-            && v.get("bank")
-                .and_then(|b| b.get("dev"))
-                .and_then(|x| x.as_f64())
-                .unwrap_or(0.0)
-                > 0.0
-        {
-            return Some(("dev", cost_map("dev")));
-        }
-        if g == "road" && !spots && left.road > 0 && !sarr(legal, "road").is_empty() {
-            return Some(("road", cost_map("road")));
-        }
-    }
-    None
-}

@@ -242,7 +242,8 @@ Stummschalten ist immer möglich (Knopf im Spiel und im Menü, optional Push-to-
 Standard ist die klassische Regel. In der Lobby (Seitenleiste „Regeln“) und im laufenden Spiel („Spiel ändern“) lassen sich unter
 anderem einstellen: Auto-Ablauf (manuell/automatisch), Variante, Räuber manuell/automatisch, Siegpunkte, Handkartenlimit, Bankkurs,
 Spielerhandel, Inselpunkte, Minima für Längster Handelsweg und Stärkste Schutzmacht, Vorräte (Straßen, Schiffe, Siedlungen, Städte,
-Bank, aufdeckbare Felder, Wertechips), Entwicklungskarten je Art sowie die Hausregel Stadtmauer.
+Bank, aufdeckbare Felder, Wertechips), Entwicklungskarten je Art, die Hausregel Stadtmauer und die Bot-Stärke
+(leicht, mittel, stark; Standard stark).
 
 <details>
 <summary><strong>Wichtige Umgebungsvariablen</strong></summary>

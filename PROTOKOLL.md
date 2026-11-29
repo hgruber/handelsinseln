@@ -135,6 +135,7 @@ settings: {                   // gilt in Lobby und im Spiel; änderbar durch den
   longestMin: 5, armyMin: 3,
   leaver: 'uebernahme'|'verschwinden', vanishRounds: 5,   // Verhalten bei verlassenem Spiel (siehe Auto-Modus)
   devReturn: false,                    // Entwicklungskarten mit Zurücklegen ziehen (Stapel nie leer, bank.dev = 999; Verhältnis aus limits.dev)
+  botLevel: 'stark',                   // 'leicht'|'mittel'|'stark': Spielstärke der Bots (auch im Spiel änderbar; fehlt in alten Spielständen → 'stark')
   limits: {
     road:15, ship:15, settlement:5, city:4,   // Zahl 1..99 oder null = unbegrenzt
     dev: {ritter:'standard', siegpunkt:'standard', strassenbau:'standard', erfindung:'standard', monopol:'standard', stadtmauer:0},

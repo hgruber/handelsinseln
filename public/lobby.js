@@ -267,7 +267,7 @@
   // ======================================================================================
   const DEF = {
     dense: true, dice: 'manuell', robber: 'manuell', winPoints: 14, handLimit: 7, bankRate: 4, playerTrade: true,
-    islandBonus: 2, islandBonusMax: 2, longestMin: 5, armyMin: 3, goldHome: true, goldStart: false, goldRate: 3, leaver: 'uebernahme', vanishRounds: 5, devReturn: false,
+    islandBonus: 2, islandBonusMax: 2, longestMin: 5, armyMin: 3, goldHome: true, goldStart: false, goldRate: 3, leaver: 'uebernahme', vanishRounds: 5, devReturn: false, botLevel: 'stark',
     limits: {
       road: 15, ship: 15, settlement: 5, city: 4, dev: Object.fromEntries(window.Rules.DEV.map((k) => [k, k === 'stadtmauer' ? 0 : 'standard'])),
       bank: Object.fromEntries(RES.map((r) => [r, null])),
@@ -290,6 +290,7 @@
         { path: 'dice', type: 'seg', label: 'Auto Ablauf', tip: 'Auto: Der Server würfelt sofort nach Zugende, Hinweise blenden sich selbst aus, Karten fliegen schnell. Manuell: der Spieler klickt „Würfeln“, Hinweise werden weggeklickt, Karten fliegen langsam. Lässt sich im Spiel über das Menü umschalten.', opts: [['manuell', 'Manuell'], ['auto', 'Auto']] },
         { path: 'robber', type: 'seg', label: 'Räuber versetzen', tip: 'Automatisch: Räuber/Pirat und Opfer werden vom Server gewählt.', opts: [['manuell', 'Manuell'], ['auto', 'Automatisch']] },
         { path: 'playerTrade', type: 'seg', label: 'Spielerhandel', tip: 'Aus: nur Handel mit der Bank.', opts: [[true, 'Erlaubt'], [false, 'Nur Bank']] },
+        { path: 'botLevel', type: 'seg', label: 'Bot-Stärke', tip: 'Wie gut die Bots (Baumeister, Händler, Ritter) spielen. Leicht und Mittel lassen sie öfter einfache Züge machen. Der Autopilot für abwesende Spieler bleibt gleich. Lässt sich auch im Spiel ändern.', opts: [['leicht', 'Leicht'], ['mittel', 'Mittel'], ['stark', 'Stark']] },
       ] },
       { id: 'regeln', title: 'Regeln', rows: [
         { path: 'winPoints', type: 'num', label: 'Siegpunkte zum Sieg', min: 3, max: 30 },

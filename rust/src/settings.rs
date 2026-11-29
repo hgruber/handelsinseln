@@ -86,7 +86,14 @@ pub struct Settings {
     pub leaver: String,
     pub vanish_rounds: u32,
     pub dev_return: bool,
+    /// Spielstärke der Strategie-Bots: leicht, mittel, stark.
+    #[serde(default = "bot_level_std")]
+    pub bot_level: String,
     pub limits: Limits,
+}
+
+fn bot_level_std() -> String {
+    "stark".to_string()
 }
 
 #[derive(Debug)]
@@ -211,6 +218,7 @@ impl Default for Settings {
             leaver: "uebernahme".to_string(),
             vanish_rounds: 5,
             dev_return: false,
+            bot_level: bot_level_std(),
             limits: Limits {
                 road: Some(15),
                 ship: Some(15),
@@ -327,6 +335,7 @@ pub fn merge(cur: &Settings, patch: &Value) -> Result<Settings, SettingsError> {
             "goldRate" => s.gold_rate = int(v, 1, 5, "Ertragsrate Goldfluss")? as u32,
             "leaver" => s.leaver = one_of(v, &["uebernahme", "verschwinden"], "Verhalten bei Verlassen")?,
             "devReturn" => s.dev_return = bool_of(v, "Entwicklungskarten zurücklegen: ja/nein erwartet.")?,
+            "botLevel" => s.bot_level = one_of(v, &["leicht", "mittel", "stark"], "Bot-Stärke")?,
             "vanishRounds" => s.vanish_rounds = int(v, 1, 30, "Runden bis zum Verschwinden")? as u32,
             "limits" => {
                 if !is_obj(v) {

@@ -25,6 +25,7 @@ npm run test:schnell         # Rust-Regeltests, API und TLS (ohne Browser) – n
 podman build -f Containerfile.pi -t localhost/handelsinseln:latest .   # Raspberry Pi 64-bit (aarch64)
 node scripts/rohstoffe.js <Name>   # Testhilfe: Spieler bekommt je 20 Rohstoffe (beendet den Server mit DATA_DIR)
 rust/target/release/spiele [--alle]   # Übersicht: Lobby, laufende, pausierte und beendete Partien (DATA_DIR, nur lesend)
+rust/target/release/arena --partien 600 --spieler baumeister,haendler,ritter   # Bot-Arena: Siegquoten ohne Server (--help)
 ```
 
 CI: `.github/workflows/tests.yml` (Rust bauen, schnell → voll mit Playwright; nachts `PLAY_SECS=120`);
