@@ -683,7 +683,7 @@ async function testTischAngebot() {
   } finally { T.close(); }
 }
 
-// Verwaltung: Freischaltung per Hilfsprogramm, Übersicht, Löschen von Partie, Bericht und Pass.
+// Verwaltung: Freischaltung per Hilfsprogramm, Übersicht, Pässe zusammenlegen, Löschen von Partie, Bericht und Pass.
 async function testVerwaltung() {
   const T = await boot({ NO_SAVE: 0 });
   try {
@@ -713,20 +713,42 @@ async function testVerwaltung() {
     assert.ok(pass && pass.id.length === 12 && pass.laufend === 1 && pass.beendet === 1, 'Pass gekürzt mit Partien');
     assert.ok(!JSON.stringify(u).includes(fremd), 'volle fremde Personen-ID bleibt beim Server');
 
-    let r = await T.post('/api/admin/loeschen', { personId: adm, art: 'pass', ziel: adm.slice(0, 12) });
+    // Zusammenlegen: Partie und Bericht des alten Passes gehen auf den neuen über.
+    const neu = pid('fuenf sechs sieben acht');
+    const j2 = await T.post('/api/join', { name: 'Gast', color: 'blau', create: true });
+    await T.post('/api/person/link', { token: j2.token, personId: neu });
+    const kurzNeu = neu.slice(0, 12);
+    let r = await T.post('/api/admin/zusammenlegen', { personId: adm, von: adm.slice(0, 12), nach: kurzNeu });
+    assert.equal(r.status, 400, 'Pass der Verwaltung ist nie der alte Pass');
+    r = await T.post('/api/admin/zusammenlegen', { personId: adm, von: kurzNeu, nach: kurzNeu });
+    assert.equal(r.status, 400, 'nicht mit sich selbst');
+    assert.equal((await T.post('/api/admin/zusammenlegen', { personId: fremd, von: pass.id, nach: kurzNeu })).status, 403);
+    r = await T.post('/api/admin/zusammenlegen', { personId: adm, von: pass.id, nach: kurzNeu });
+    assert.equal(r.ok, true);
+    assert.equal(r.plaetze, 1, 'Platz der laufenden Partie umgehängt');
+    assert.equal(r.berichte, 1, 'Abschlussbericht umgehängt');
+    assert.equal((await T.post('/api/person', { personId: fremd })).partien.length, 0, 'alter Pass hat keine Partien mehr');
+    assert.equal((await T.post('/api/person', { personId: neu })).partien.length, 3, 'neuer Pass hat alle Partien');
+    u = await T.post('/api/admin', { personId: adm });
+    assert.ok(!u.passe.some((p) => p.id === pass.id), 'alter Pass ist verschwunden');
+    const bericht = JSON.parse(fs.readFileSync(path.join(T.dataDir, 'partien.jsonl'), 'utf8').trim());
+    assert.deepEqual(bericht.players[0].personIds, [neu], 'Bericht trägt den neuen Pass');
+
+    r = await T.post('/api/admin/loeschen', { personId: adm, art: 'pass', ziel: adm.slice(0, 12) });
     assert.equal(r.status, 400, 'Pass der Verwaltung nur über das Hilfsprogramm');
     assert.equal((await T.post('/api/admin/loeschen', { personId: fremd, art: 'partie', ziel: j.game })).status, 403);
-    assert.equal((await T.post('/api/admin/loeschen', { personId: adm, art: 'pass', ziel: pass.id })).ok, true);
-    assert.equal((await T.post('/api/person', { personId: fremd })).partien.length, 0, 'Pass ist von Partie und Bericht gelöst');
+    assert.equal((await T.post('/api/admin/loeschen', { personId: adm, art: 'pass', ziel: kurzNeu })).ok, true);
+    assert.equal((await T.post('/api/person', { personId: neu })).partien.length, 0, 'Pass ist von Partie und Bericht gelöst');
     assert.equal((await T.post('/api/admin/loeschen', { personId: adm, art: 'bericht', ziel: u.berichte[0].key })).ok, true);
     assert.equal((await T.post('/api/admin/loeschen', { personId: adm, art: 'partie', ziel: j.game })).ok, true);
+    assert.equal((await T.post('/api/admin/loeschen', { personId: adm, art: 'partie', ziel: j2.game })).ok, true);
     u = await T.post('/api/admin', { personId: adm });
     assert.equal(u.partien.length + u.berichte.length + u.passe.length, 0, 'alles gelöscht');
     assert.equal((await T.post('/api/join', { token: j.token, name: 'Gast', color: 'rot' })).game !== j.game, true, 'alter Token führt nicht mehr in die Partie');
 
     execFileSync(ADMIN, ['entfernen', 'anker boje kiel mast'], { env: { ...process.env, DATA_DIR: T.dataDir } });
     assert.equal((await T.post('/api/admin', { personId: adm })).status, 403, 'Freischaltung entfernt, ohne Neustart');
-    console.log('  ✓ Verwaltung (Hilfsprogramm, Übersicht, Löschen von Partie, Bericht und Pass)');
+    console.log('  ✓ Verwaltung (Hilfsprogramm, Übersicht, Zusammenlegen, Löschen von Partie, Bericht und Pass)');
   } finally { T.close(); }
 }
 

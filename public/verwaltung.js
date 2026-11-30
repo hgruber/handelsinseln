@@ -1,4 +1,5 @@
-// verwaltung.js – Verwaltungsseite: Partien, Abschlussberichte und Spielerpässe ansehen und löschen.
+// verwaltung.js – Verwaltungsseite: Partien, Abschlussberichte und Spielerpässe ansehen und löschen,
+// Spielerpässe zusammenlegen.
 // Zugang nur mit einem freigeschalteten Spielerpass (Hilfsprogramm `admin hinzu`). Der Pass bleibt im Browser;
 // an den Server geht nur die Personen-ID (person.js). Hier wird nie ein neuer Pass angelegt.
 (function (root) {
@@ -183,11 +184,13 @@
       '<div class="vw-nums">' + zahlen + '</div>' +
       '</div>' +
       (geschuetzt ? '<span class="vw-lock" title="Pässe der Verwaltung lassen sich nur mit dem Hilfsprogramm entfernen.">nur Hilfsprogramm</span>'
-        : delKnopf('pass', p.id, 'Pass ' + p.id)) +
+        : '<div class="vw-acts"><button type="button" class="vw-merge" data-merge="' + esc(p.id) + '" title="Partien dieses Passes einem anderen Pass zuordnen" aria-label="Pass ' + esc(p.id) + ' mit einem anderen zusammenlegen">' + MERGE + '<span>Zusammenlegen</span></button>' +
+          delKnopf('pass', p.id, 'Pass ' + p.id) + '</div>') +
       '</article>';
   }
 
   const KEY = '<svg viewBox="0 0 24 24" width="16" height="16"><circle cx="8" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12,12 H21 M18,12 V15 M15,12 V14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
+  const MERGE = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M5,5 C5,12 12,12 12,16 V20 M19,5 C19,12 12,12 12,16 M9,17 L12,20 L15,17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const BIN = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M4,7 H20 M9,7 V4.5 H15 V7 M6.5,7 L7.5,20 H16.5 L17.5,7 M10,11 V16 M14,11 V16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   function delKnopf(art, ziel, name) {
     return '<button type="button" class="vw-del" data-del="' + art + '" data-ziel="' + esc(ziel) + '" data-name="' + esc(name) + '" aria-label="' + esc(name) + ' löschen">' + BIN + '<span>Löschen</span></button>';
@@ -252,16 +255,14 @@
     pass: (n) => ['Spielerpass löschen?', n + ' wird vom Server entfernt. Seine pausierten Partien werden gelöscht; aus laufenden Partien und Abschlussberichten wird er gelöst.'],
   };
   let dlg = null;
-  function bestaetigen(art, name) {
-    const [titel, text] = FOLGEN[art](name);
+  // Rückfrage: `inhalt` ist das HTML im Fenster, `wert` liefert beim Bestätigen das Ergebnis (sonst false).
+  function dialog(inhalt, wert) {
     return new Promise((resolve) => {
       const back = document.activeElement;
-      $('vwDlg').innerHTML = '<div class="mback" data-d="back"><div class="modal glass vw-confirm" role="alertdialog" aria-modal="true" aria-labelledby="vwDlgT" aria-describedby="vwDlgX">' +
-        '<h2 id="vwDlgT">' + esc(titel) + '</h2><p class="lead" id="vwDlgX">' + esc(text) + '</p>' +
-        '<p class="vw-irrev">Das lässt sich nicht rückgängig machen.</p>' +
-        '<div class="mact"><button type="button" class="btn ghostb" data-d="no">Abbrechen</button><button type="button" class="btn red" data-d="yes">Endgültig löschen</button></div></div></div>';
-      const fertig = (val) => {
+      $('vwDlg').innerHTML = '<div class="mback" data-d="back"><div class="modal glass vw-confirm" role="alertdialog" aria-modal="true" aria-labelledby="vwDlgT" aria-describedby="vwDlgX">' + inhalt + '</div></div>';
+      const fertig = (ja) => {
         if (!dlg) return;
+        const val = ja ? wert() : false;
         dlg = null; $('vwDlg').replaceChildren();
         if (back && back.isConnected) back.focus();
         resolve(val);
@@ -270,16 +271,29 @@
       $('vwDlg').querySelector('[data-d=no]').focus(); // gefahrloser Knopf hat den Fokus
     });
   }
+  function bestaetigen(art, name) {
+    const [titel, text] = FOLGEN[art](name);
+    return dialog('<h2 id="vwDlgT">' + esc(titel) + '</h2><p class="lead" id="vwDlgX">' + esc(text) + '</p>' +
+      '<p class="vw-irrev">Das lässt sich nicht rückgängig machen.</p>' +
+      '<div class="mact"><button type="button" class="btn ghostb" data-d="no">Abbrechen</button><button type="button" class="btn red" data-d="yes">Endgültig löschen</button></div>', () => true);
+  }
   $('vwDlg').addEventListener('click', (e) => {
     if (!dlg) return;
     if (e.target.dataset.d === 'back') { dlg.fertig(false); return; }
-    const b = e.target.closest('[data-d]'); if (b) dlg.fertig(b.dataset.d === 'yes');
+    const b = e.target.closest('[data-d]'); if (b && !b.disabled) dlg.fertig(b.dataset.d === 'yes');
+  });
+  $('vwDlg').addEventListener('change', () => { // erst mit gewähltem Ziel lässt sich zusammenlegen
+    const ok = $('vwDlg').querySelector('[data-d=yes]');
+    if (ok) ok.disabled = !$('vwDlg').querySelector('input:checked');
   });
   document.addEventListener('keydown', (e) => {
     if (!dlg) return;
     if (e.key === 'Escape') { e.preventDefault(); dlg.fertig(false); return; }
-    if (e.key === 'Tab') { // Fokus bleibt in den zwei Knöpfen
-      const bs = [...$('vwDlg').querySelectorAll('button')], i = bs.indexOf(document.activeElement);
+    if (e.key === 'Tab') {
+      // Fokus bleibt im Fenster; von einer Radiogruppe nur das gewählte (oder erste) Feld.
+      const r = $('vwDlg').querySelector('input:checked') || $('vwDlg').querySelector('input');
+      const bs = [...$('vwDlg').querySelectorAll('button:not(:disabled), input')].filter((x) => x.tagName !== 'INPUT' || x === r);
+      const i = bs.indexOf(document.activeElement);
       e.preventDefault(); bs[(i + (e.shiftKey ? bs.length - 1 : 1)) % bs.length].focus();
     }
   });
@@ -293,6 +307,45 @@
     if (r.error) { btn.classList.remove('dis'); toast(r.error, 'err'); return; }
     const extra = art === 'pass' && r.partien ? ' (' + plural(r.partien, 'Partie', 'Partien') + ' entfernt)' : '';
     toast({ partie: 'Partie gelöscht.', bericht: 'Abschlussbericht gelöscht.', pass: 'Spielerpass gelöscht' + extra + '.' }[art], 'ok');
+    await load();
+  }
+
+  // ---------------------------------------------------------------- Pässe zusammenlegen
+  // Hat jemand früher mit einem anderen Pass gespielt, gehen dessen Partien auf den gewählten Pass über.
+  // Vorschläge: Pässe mit einem gemeinsamen Namen zuerst; nur dann ist einer vorausgewählt.
+  function zielWaehlen(alt) {
+    const namen = new Set((alt.namen || []).map((n) => n.toLowerCase()));
+    const gleich = (p) => (p.namen || []).some((n) => namen.has(n.toLowerCase()));
+    const kand = (st.data.passe || []).filter((p) => p.id !== alt.id)
+      .sort((a, b) => (gleich(b) - gleich(a)) || (b.du - a.du) || (b.zuletzt || 0) - (a.zuletzt || 0));
+    const vor = kand.length && gleich(kand[0]) ? kand[0].id : null;
+    const offen = alt.laufend + alt.pausiert, als = (alt.namen || []).length ? ' (als ' + alt.namen.join(', ') + ')' : '';
+    const zeile = (p) => {
+      const n = [p.laufend + p.pausiert ? plural(p.laufend + p.pausiert, 'offene', 'offene') : '', p.beendet ? p.beendet + ' beendet' : ''].filter(Boolean).join(', ');
+      return '<label class="vw-ziel"><input type="radio" name="vwZiel" value="' + esc(p.id) + '"' + (p.id === vor ? ' checked' : '') + '>' +
+        '<span><b class="vw-mono">' + esc(p.id) + '</b>' + (p.du ? '<span class="vw-tag du">Du</span>' : '') + (p.admin ? '<span class="vw-tag admin">Verwaltung</span>' : '') +
+        (gleich(p) ? '<span class="vw-tag gleich">gleicher Name</span>' : '') +
+        '<small>' + esc([(p.namen || []).length ? 'als ' + p.namen.join(', ') : '', n || 'keine Partien', p.zuletzt != null ? 'zuletzt ' + rel(p.zuletzt) : ''].filter(Boolean).join(' · ')) + '</small></span></label>';
+    };
+    const text = 'Die ' + plural(offen + alt.beendet, 'Partie', 'Partien') + ' von Pass ' + alt.id + als +
+      ' gehen auf den gewählten Pass über. Pass ' + alt.id + ' wird danach vom Server entfernt.';
+    return dialog('<h2 id="vwDlgT">Spielerpass zusammenlegen</h2><p class="lead" id="vwDlgX">' + esc(text) + '</p>' +
+      (kand.length ? '<div class="vw-ziele" role="radiogroup" aria-label="Neuer Spielerpass">' + kand.map(zeile).join('') + '</div>'
+        : '<p class="vw-none">Es gibt keinen anderen Spielerpass.</p>') +
+      '<p class="vw-irrev">Das lässt sich nicht rückgängig machen.</p>' +
+      '<div class="mact"><button type="button" class="btn ghostb" data-d="no">Abbrechen</button><button type="button" class="btn gold" data-d="yes"' + (vor ? '' : ' disabled') + '>Zusammenlegen</button></div>',
+    () => { const r = $('vwDlg').querySelector('input:checked'); return r ? r.value : false; });
+  }
+
+  async function zusammenlegen(btn) {
+    const alt = (st.data.passe || []).find((p) => p.id === btn.dataset.merge); if (!alt) return;
+    const nach = await zielWaehlen(alt); if (!nach) return;
+    btn.classList.add('dis');
+    const r = await post('/api/admin/zusammenlegen', { personId: st.id, von: alt.id, nach });
+    if (r.status === 403) { await load(); return; }
+    if (r.error) { btn.classList.remove('dis'); toast(r.error, 'err'); return; }
+    const n = (r.plaetze || 0) + (r.berichte || 0);
+    toast('Zusammengelegt: ' + (n ? plural(n, 'Partie', 'Partien') + ' gehören jetzt Pass ' + nach : 'Pass ' + alt.id + ' entfernt') + '.', 'ok');
     await load();
   }
 
@@ -318,6 +371,8 @@
   $('vwList').addEventListener('click', (e) => {
     const b = e.target.closest('[data-del]');
     if (b && !b.classList.contains('dis')) loeschen(b);
+    const m = e.target.closest('[data-merge]');
+    if (m && !m.classList.contains('dis')) zusammenlegen(m);
   });
 
   start();

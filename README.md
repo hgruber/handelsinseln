@@ -181,7 +181,9 @@ die vier Kartenwelten und die Detailvergrößerung der Felder liefert `tests/bro
   notieren.
 - **Verwaltung:** Freigeschaltete Spielerpässe sehen im Spielerpass-Fenster den Eintrag „Verwaltung“. Die Seite zeigt alle
   Partien (Lobby, laufend, pausiert), alle Abschlussberichte und alle Spielerpässe des Servers und kann jedes davon nach einer
-  Rückfrage löschen. Freigeschaltet wird mit dem Hilfsprogramm `admin`, das aus den vier Wörtern und der Server-Kennung die
+  Rückfrage löschen. Hat jemand früher mit einem anderen Spielerpass gespielt, legt „Zusammenlegen“ am alten Pass dessen
+  Partien (laufende, pausierte und Abschlussberichte) auf einen gewählten neuen Pass um; Pässe mit gleichem Spielernamen
+  werden vorgeschlagen, der alte Pass verschwindet danach. Freigeschaltet wird mit dem Hilfsprogramm `admin`, das aus den vier Wörtern und der Server-Kennung die
   Personen-ID berechnet; der Pass selbst wird nicht gespeichert:
   `DATA_DIR=… rust/target/release/admin hinzu "<vier Wörter>" [Notiz]` (im Container: `podman exec handelsinseln /app/admin hinzu "…"`),
   `admin liste`, `admin entfernen "<vier Wörter>"`. Wirkt sofort, ohne Neustart.

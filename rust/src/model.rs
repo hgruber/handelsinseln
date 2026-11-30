@@ -141,6 +141,17 @@ impl Player {
             self.person_id = None;
         }
     }
+    /// Personen-ID `von` an diesem Platz durch `nach` ersetzen (Pässe zusammenlegen).
+    pub fn person_ersetzen(&mut self, von: &str, nach: &str) -> bool {
+        if !self.person_hat(von) {
+            return false;
+        }
+        self.personen_aufraeumen(&[von.to_string()]);
+        if !self.person_hat(nach) {
+            self.person_ids.push(nach.to_string());
+        }
+        true
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]

@@ -1,4 +1,5 @@
-//! Verwaltung: Übersicht über alle Partien, Abschlussberichte und Spielerpässe, mit Löschen.
+//! Verwaltung: Übersicht über alle Partien, Abschlussberichte und Spielerpässe, mit Löschen und
+//! Zusammenlegen von Spielerpässen.
 //!
 //! Zugang haben nur Spielerpässe, deren Personen-ID in `DATA_DIR/admins.json` steht. Die Datei
 //! pflegt das Hilfsprogramm `admin` (`rust/src/bin/admin.rs`); der Server liest sie bei jeder
@@ -14,7 +15,7 @@ use serde_json::{json, Value};
 
 use crate::game::now_ms;
 use crate::log;
-use crate::server::{bericht_person, drop_room, norm_person, passe_entfernen, Inner};
+use crate::server::{bericht_person, drop_room, norm_person, passe_entfernen, passe_zusammenlegen, Inner};
 
 /// Länge der gekürzten Personen-ID, mit der die Verwaltung einen Pass anspricht.
 pub const KURZ: usize = 12;
@@ -66,7 +67,7 @@ fn kurz(id: &str) -> String {
     id.chars().take(KURZ).collect()
 }
 
-/// Einstieg für `/api/admin` und `/api/admin/loeschen`; liefert Statuscode und Antwort.
+/// Einstieg für `/api/admin`, `/api/admin/loeschen` und `/api/admin/zusammenlegen`; liefert Statuscode und Antwort.
 pub fn handle(inner: &mut Inner, path: &str, b: &Value) -> (u16, Value) {
     let id = match b.get("personId").and_then(|v| v.as_str()).and_then(norm_person) {
         Some(x) => x,
@@ -79,6 +80,7 @@ pub fn handle(inner: &mut Inner, path: &str, b: &Value) -> (u16, Value) {
     match path {
         "/api/admin" => (200, uebersicht(inner, &id)),
         "/api/admin/loeschen" => loeschen(inner, &id, b),
+        "/api/admin/zusammenlegen" => zusammenlegen(inner, b),
         _ => (404, json!({"error": "Unbekannt."})),
     }
 }
@@ -275,18 +277,10 @@ fn loeschen(inner: &mut Inner, ich: &str, b: &Value) -> (u16, Value) {
             }
         },
         "pass" => {
-            let ziel = ziel.to_ascii_lowercase();
-            if ziel.len() != KURZ {
-                return (400, json!({"error": "Ungültige Pass-Kennung."}));
-            }
-            let archiv = archiv_lesen(&inner.data_dir);
-            let treffer: Vec<String> = bekannte_passe(inner, &archiv)
-                .into_iter()
-                .filter(|id| id.starts_with(&ziel))
-                .collect();
-            if treffer.len() != 1 {
-                return (400, json!({"error": "Diesen Spielerpass gibt es nicht (mehr)."}));
-            }
+            let treffer = match pass_finden(inner, &ziel) {
+                Ok(id) => vec![id],
+                Err(e) => return e,
+            };
             if treffer[0] == ich || ist_admin(&inner.data_dir, &treffer[0]) {
                 return (
                     400,
@@ -302,6 +296,52 @@ fn loeschen(inner: &mut Inner, ich: &str, b: &Value) -> (u16, Value) {
         }
         _ => (400, json!({"error": "Unbekannte Art."})),
     }
+}
+
+/// Volle Personen-ID zu einer gekürzten, die der Server kennt.
+fn pass_finden(inner: &Inner, kurz: &str) -> Result<String, (u16, Value)> {
+    let kurz = kurz.trim().to_ascii_lowercase();
+    if kurz.len() != KURZ {
+        return Err((400, json!({"error": "Ungültige Pass-Kennung."})));
+    }
+    let archiv = archiv_lesen(&inner.data_dir);
+    let treffer: Vec<String> = bekannte_passe(inner, &archiv)
+        .into_iter()
+        .filter(|id| id.starts_with(&kurz))
+        .collect();
+    match <[String; 1]>::try_from(treffer) {
+        Ok([id]) => Ok(id),
+        Err(_) => Err((400, json!({"error": "Diesen Spielerpass gibt es nicht (mehr)."}))),
+    }
+}
+
+/// Partien eines alten Passes (`von`) dem neuen (`nach`) zuordnen; der alte Pass verschwindet.
+/// Pässe der Verwaltung gehen so nicht verloren: Sie lassen sich nur als Ziel wählen.
+fn zusammenlegen(inner: &mut Inner, b: &Value) -> (u16, Value) {
+    let feld = |k: &str| b.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let von = match pass_finden(inner, &feld("von")) {
+        Ok(id) => id,
+        Err(e) => return e,
+    };
+    let nach = match pass_finden(inner, &feld("nach")) {
+        Ok(id) => id,
+        Err(e) => return e,
+    };
+    if von == nach {
+        return (400, json!({"error": "Ein Spielerpass lässt sich nicht mit sich selbst zusammenlegen."}));
+    }
+    if ist_admin(&inner.data_dir, &von) {
+        return (
+            400,
+            json!({"error": "Ein Pass der Verwaltung kann nur das Ziel sein, nicht der alte Pass."}),
+        );
+    }
+    let (plaetze, berichte) = passe_zusammenlegen(inner, &von, &nach);
+    log::info(
+        "verwaltung_zusammengelegt",
+        &[("plaetze", plaetze.to_string()), ("berichte", berichte.to_string())],
+    );
+    (200, json!({"ok": true, "plaetze": plaetze, "berichte": berichte}))
 }
 
 /// Abschlussberichte mit diesem Schlüssel aus `partien.jsonl` entfernen; liefert die Anzahl.

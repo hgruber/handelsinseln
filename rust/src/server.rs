@@ -498,6 +498,7 @@ fn handle<W: Write>(app: &App, stream: &mut W, req: &Request) -> io::Result<()> 
             "/api/person/resume",
             "/api/admin",
             "/api/admin/loeschen",
+            "/api/admin/zusammenlegen",
         ]
         .contains(&path)
     {
@@ -875,12 +876,42 @@ pub(crate) fn passe_entfernen(inner: &mut Inner, ids: &[String], grund: &str) ->
 /// Abgelaufene Personen-IDs aus den Abschlussberichten entfernen; die Berichte selbst bleiben
 /// für die Mitspieler erhalten.
 fn archiv_personen_entfernen(data_dir: &Path, ids: &[String]) {
+    archiv_plaetze_aendern(data_dir, |o| {
+        let mut hit = false;
+        if let Some(a) = o.get_mut("personIds").and_then(|x| x.as_array_mut()) {
+            let vorher = a.len();
+            a.retain(|x| x.as_str().map(|s| !ids.iter().any(|i| i == s)).unwrap_or(true));
+            hit = a.len() != vorher;
+        }
+        let leer = o.get("personIds").and_then(|x| x.as_array()).map(|a| a.is_empty()).unwrap_or(false);
+        if leer {
+            o.remove("personIds");
+        }
+        let alt = o
+            .get("personId")
+            .and_then(|x| x.as_str())
+            .map(|x| ids.iter().any(|i| i == x))
+            .unwrap_or(false);
+        if alt {
+            o.remove("personId");
+        }
+        hit || alt
+    });
+}
+
+/// Jeden Platz aller Abschlussberichte an `f` geben und die Datei neu schreiben, wenn sich etwas
+/// geändert hat; liefert die Zahl der geänderten Berichte.
+fn archiv_plaetze_aendern(
+    data_dir: &Path,
+    mut f: impl FnMut(&mut serde_json::Map<String, Value>) -> bool,
+) -> usize {
     let path = data_dir.join("partien.jsonl");
     let s = match std::fs::read_to_string(&path) {
         Ok(s) => s,
-        Err(_) => return,
+        Err(_) => return 0,
     };
     let mut out = String::new();
+    let mut geaendert = 0;
     for line in s.lines() {
         let mut v: Value = match serde_json::from_str(line) {
             Ok(v) => v,
@@ -890,42 +921,75 @@ fn archiv_personen_entfernen(data_dir: &Path, ids: &[String]) {
                 continue;
             }
         };
+        let mut hit = false;
         if let Some(ps) = v.get_mut("players").and_then(|p| p.as_array_mut()) {
             for p in ps.iter_mut() {
                 if let Some(o) = p.as_object_mut() {
-                    if let Some(a) = o.get_mut("personIds").and_then(|x| x.as_array_mut()) {
-                        a.retain(|x| {
-                            x.as_str()
-                                .map(|s| !ids.iter().any(|i| i == s))
-                                .unwrap_or(true)
-                        });
-                    }
-                    let leer = o
-                        .get("personIds")
-                        .and_then(|x| x.as_array())
-                        .map(|a| a.is_empty())
-                        .unwrap_or(false);
-                    if leer {
-                        o.remove("personIds");
-                    }
-                    let hit = o
-                        .get("personId")
-                        .and_then(|x| x.as_str())
-                        .map(|x| ids.iter().any(|i| i == x))
-                        .unwrap_or(false);
-                    if hit {
-                        o.remove("personId");
-                    }
+                    hit |= f(o);
                 }
             }
         }
-        out.push_str(&serde_json::to_string(&v).unwrap_or_else(|_| line.to_string()));
+        if hit {
+            geaendert += 1;
+            out.push_str(&serde_json::to_string(&v).unwrap_or_else(|_| line.to_string()));
+        } else {
+            out.push_str(line);
+        }
         out.push('\n');
+    }
+    if geaendert == 0 {
+        return 0;
     }
     let tmp = data_dir.join("partien.jsonl.tmp");
     if let Err(e) = std::fs::write(&tmp, out).and_then(|_| std::fs::rename(&tmp, &path)) {
         log::error("bericht_fehler", &[("fehler", e.to_string())]);
+        return 0;
     }
+    geaendert
+}
+
+/// Spielerpass `von` in `nach` aufgehen lassen: Plätze in laufenden und pausierten Partien und in
+/// Abschlussberichten gehören danach `nach`; `von` verschwindet aus dem Register, seine Aufbewahrung
+/// geht auf `nach` über (früheste Anlage, letzter Zugriff). Liefert (Plätze, Berichte).
+pub(crate) fn passe_zusammenlegen(inner: &mut Inner, von: &str, nach: &str) -> (usize, usize) {
+    if let Some((erst, zuletzt)) = inner.personen.remove(von) {
+        let e = inner.personen.entry(nach.to_string()).or_insert((erst, zuletzt));
+        e.0 = e.0.min(erst);
+        e.1 = e.1.max(zuletzt);
+        inner.save_personen();
+    }
+    let mut plaetze = 0;
+    for room in inner.hub.rooms.values_mut() {
+        for p in room.game.S.players.iter_mut() {
+            if p.person_ersetzen(von, nach) {
+                plaetze += 1;
+            }
+        }
+    }
+    if plaetze > 0 {
+        inner.mark_dirty();
+    }
+    let berichte = if inner.no_save {
+        0
+    } else {
+        archiv_plaetze_aendern(&inner.data_dir, |o| {
+            if !bericht_person(&Value::Object(o.clone()), von) {
+                return false;
+            }
+            if o.get("personId").and_then(|x| x.as_str()) == Some(von) {
+                o.remove("personId");
+            }
+            let a = o.entry("personIds").or_insert_with(|| json!([]));
+            if let Some(a) = a.as_array_mut() {
+                a.retain(|x| x.as_str() != Some(von));
+                if !a.iter().any(|x| x.as_str() == Some(nach)) {
+                    a.push(json!(nach));
+                }
+            }
+            true
+        })
+    };
+    (plaetze, berichte)
 }
 
 fn env_ms(name: &str, def: i64) -> i64 {
