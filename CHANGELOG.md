@@ -4,6 +4,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
 ## [Unveröffentlicht]
 
+## [1.2.4] - 2026-11-30
+
 ### Hinzugefügt
 - **Neue Entwicklungskarten Bergbau, Bewässerung und Alchemie** (Hausregeln, standardmäßig aus; in der Lobby unter „Entwicklungskarten“ je Art einstellbar). **Bergbau:** Für jedes Gebirgsfeld, an dem du eine Siedlung oder Stadt hast, erhältst du 2 Erz. **Bewässerung:** Für jedes Ackerland mit eigener Siedlung oder Stadt erhältst du 2 Getreide. Beide sind nur mit mindestens einem passenden Feld spielbar; reicht der Bank-Vorrat nicht, gibt es den Rest. **Alchemie:** Vor dem Würfeln bestimmst du das Ergebnis beider Würfel selbst (auch eine 7). Im Auto-Ablauf hält das automatische Würfeln an, solange der Spieler am Zug eine spielbare Alchemie auf der Hand hat: Er spielt sie oder würfelt selbst, danach würfelt der Server wieder automatisch. Steht Ritter auf „Standard“, kommt je Hausregel-Karte im Stapel (auch Stadtmauer) ein Ritter hinzu. Bots spielen die neuen Karten ebenfalls.
 - **Verwaltung:** Freigeschaltete Spielerpässe finden im Spielerpass-Fenster den Eintrag „Verwaltung“. Die eigenständige Seite `/verwaltung.html` zeigt alle Partien (Lobby, laufend, pausiert), alle Abschlussberichte und alle Spielerpässe des Servers mit Suche und Filtern und löscht jedes davon nach einer Rückfrage. Ein gelöschter Pass verliert wie nach Ablauf der Aufbewahrung seine pausierten Partien und seine Zuordnung. Freigeschaltet wird mit dem neuen Hilfsprogramm `admin` (`admin hinzu "<vier Wörter>" [Notiz]`, `admin liste`, `admin entfernen …`; im Container `/app/admin`), das aus Pass und Server-Kennung die Personen-ID berechnet und in `DATA_DIR/admins.json` einträgt; der Pass selbst wird nicht gespeichert, ein Neustart ist nicht nötig.
