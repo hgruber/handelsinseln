@@ -82,6 +82,24 @@
   // ======================================================================================
   // Menue-Popover
   // ======================================================================================
+  // Symbole der Menüeinträge (auch im Lobby-Menü)
+  const I = {
+    info: '<svg viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12,11 V17 M12,7.5 V8" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>',
+    help: '<svg viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9.5,9.5 a2.6,2.6 0 1 1 3.6,2.4 c-.8,.4 -1.1,.9 -1.1,1.8 M12,17 V17.2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
+    sound: '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M4,9.5 H8 L13,5 V19 L8,14.5 H4z" fill="currentColor"/><path d="M16,9 a4,4 0 0 1 0,6 M18.5,6.5 a7.5,7.5 0 0 1 0,11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+    fit: '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M4,9 V4 H9 M15,4 H20 V9 M20,15 V20 H15 M9,20 H4 V15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/></svg>',
+    mic: '<svg viewBox="0 0 24 24" width="18" height="18"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5,11 a6.5,6.5 0 0 0 13,0 M12,17.5 V21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+    exit: '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M10,4 H5 V20 H10 M14,8 L19,12 L14,16 M19,12 H9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    flow: '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M7,5 L19,12 L7,19z" fill="currentColor"/></svg>',
+    key: '<svg viewBox="0 0 24 24" width="18" height="18"><circle cx="8" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12,12 H21 M17,12 V16 M20,12 V15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+    gear: '<svg viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12,3 V6 M12,18 V21 M3,12 H6 M18,12 H21 M5.6,5.6 L7.7,7.7 M16.3,16.3 L18.4,18.4 M18.4,5.6 L16.3,7.7 M7.7,16.3 L5.6,18.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+    ctl: '<svg viewBox="0 0 24 24" width="18" height="18"><rect x="7" y="2.5" width="10" height="19" rx="2.4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10.5,18.5 H13.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+    bg: '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M12,3 a9,9 0 1 0 0,18 a2,2 0 0 0 1.5,-3.3 a2,2 0 0 1 1.5,-3.3 h2 A4,4 0 0 0 21,10 A9,9 0 0 0 12,3Z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><circle cx="7.5" cy="10" r="1.4" fill="currentColor"/><circle cx="10" cy="6.6" r="1.4" fill="currentColor"/><circle cx="14.5" cy="6.4" r="1.4" fill="currentColor"/><circle cx="17" cy="9.6" r="1.4" fill="currentColor"/></svg>',
+    stop: '<svg viewBox="0 0 24 24" width="18" height="18"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg>',
+    rotL: '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M5,12 A7,7 0 1 0 8,6.2 M8,2.5 V6.5 H4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    rotR: '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M19,12 A7,7 0 1 1 16,6.2 M16,2.5 V6.5 H20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    tbl: '<svg viewBox="0 0 24 24" width="18" height="18"><rect x="3" y="4" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8,20 H16 M12,16 V20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+  };
   let pop = null;
   function closeMenu() { if (pop) { pop.remove(); pop = null; $('btnMenu').setAttribute('aria-expanded', 'false'); } }
   function openMenu() {
@@ -90,23 +108,6 @@
     const host = v.host === v.you || !!(C.tableOn && C.tableOn()), running = v.phase === 'main' || v.phase === 'setup';
     const V = root.Voice, joined = V.isJoined();
     const item = (id, ic, label, cls) => `<button type="button" role="menuitem" class="mi ${cls || ''}" data-mi="${id}"><span class="mic">${ic}</span>${label}</button>`;
-    const I = {
-      info: '<svg viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12,11 V17 M12,7.5 V8" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>',
-      help: '<svg viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9.5,9.5 a2.6,2.6 0 1 1 3.6,2.4 c-.8,.4 -1.1,.9 -1.1,1.8 M12,17 V17.2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
-      sound: '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M4,9.5 H8 L13,5 V19 L8,14.5 H4z" fill="currentColor"/><path d="M16,9 a4,4 0 0 1 0,6 M18.5,6.5 a7.5,7.5 0 0 1 0,11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
-      fit: '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M4,9 V4 H9 M15,4 H20 V9 M20,15 V20 H15 M9,20 H4 V15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/></svg>',
-      mic: '<svg viewBox="0 0 24 24" width="18" height="18"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5,11 a6.5,6.5 0 0 0 13,0 M12,17.5 V21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
-      exit: '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M10,4 H5 V20 H10 M14,8 L19,12 L14,16 M19,12 H9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-      flow: '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M7,5 L19,12 L7,19z" fill="currentColor"/></svg>',
-      key: '<svg viewBox="0 0 24 24" width="18" height="18"><circle cx="8" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12,12 H21 M17,12 V16 M20,12 V15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
-      gear: '<svg viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12,3 V6 M12,18 V21 M3,12 H6 M18,12 H21 M5.6,5.6 L7.7,7.7 M16.3,16.3 L18.4,18.4 M18.4,5.6 L16.3,7.7 M7.7,16.3 L5.6,18.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
-      ctl: '<svg viewBox="0 0 24 24" width="18" height="18"><rect x="7" y="2.5" width="10" height="19" rx="2.4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10.5,18.5 H13.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
-      bg: '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M12,3 a9,9 0 1 0 0,18 a2,2 0 0 0 1.5,-3.3 a2,2 0 0 1 1.5,-3.3 h2 A4,4 0 0 0 21,10 A9,9 0 0 0 12,3Z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><circle cx="7.5" cy="10" r="1.4" fill="currentColor"/><circle cx="10" cy="6.6" r="1.4" fill="currentColor"/><circle cx="14.5" cy="6.4" r="1.4" fill="currentColor"/><circle cx="17" cy="9.6" r="1.4" fill="currentColor"/></svg>',
-      stop: '<svg viewBox="0 0 24 24" width="18" height="18"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg>',
-      rotL: '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M5,12 A7,7 0 1 0 8,6.2 M8,2.5 V6.5 H4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-      rotR: '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M19,12 A7,7 0 1 1 16,6.2 M16,2.5 V6.5 H20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-      tbl: '<svg viewBox="0 0 24 24" width="18" height="18"><rect x="3" y="4" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8,20 H16 M12,16 V20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
-    };
     // Brett-Bedienung: Karte drehen (immer über das Menü) und Brett zentrieren in einer Zeile
     const board = (showRot) => (showRot
       ? `<div class="mirow">${item('rotL', I.rotL, 'Karte links drehen')}${item('fit', I.fit, 'Brett zentrieren')}${item('rotR', I.rotR, 'Karte rechts drehen')}</div>`
@@ -405,5 +406,5 @@
   }
 
   root.Menu = { init, confirm, refresh: () => { refreshDlg(false); const v = C && C.view(); if (v && dlg && $('chgBox')) root.Lobby.syncPanel(v.settings); }, renderStats, hideStats, closeMenu, showSettings, showTablePlayer, isDialogOpen: () => !!dlg,
-    renderOffer, closeOffer, kannTischAnbieten };
+    renderOffer, closeOffer, kannTischAnbieten, icons: I };
 })(typeof self !== 'undefined' ? self : this);

@@ -175,6 +175,8 @@ li.speaking, .pc.speaking { border-color: #4ee08a; }
 
 /* ================= Menue ================= */
 .menu-pop { position: fixed; z-index: 60; width: 250px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); overflow-y: auto; padding: 5px; display: grid; gap: 1px; animation: fade .15s both; }
+/* Ohne Unschärfe (Kamera bewegt sich, z. B. die Lobby-Vorschau) fast deckend wie die Dialoge, sonst scheint der Inhalt scharf durch */
+body.moving .menu-pop { background: linear-gradient(180deg, rgba(27, 45, 76, .96), rgba(10, 20, 38, .97)); }
 .menu-pop hr { border: 0; border-top: 1px solid var(--line); margin: 3px 5px; width: calc(100% - 10px); }
 .mi { display: flex; align-items: center; gap: 10px; text-align: left; border: 0; background: none; padding: 7px 10px; border-radius: 9px; font-size: 14px; }
 .mi:hover, .mi:focus-visible { background: rgba(255, 255, 255, .12); outline: none; }

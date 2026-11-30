@@ -640,20 +640,24 @@
     const v = C.view();
     const offer = v && v.tableOffer;
     const canOffer = !!(v && root.Menu.kannTischAnbieten(v));
-    const item = (id, label) => `<button type="button" role="menuitem" class="mi" data-mi="${id}"><span class="mic"></span>${label}</button>`;
+    const I = root.Menu.icons;
+    const item = (id, ic, label) => `<button type="button" role="menuitem" class="mi" data-mi="${id}"><span class="mic">${ic}</span>${label}</button>`;
     lbPop = document.createElement('div');
     lbPop.className = 'menu-pop glass lb-pop';
     lbPop.setAttribute('role', 'menu');
-    lbPop.innerHTML = (offer && offer.canCancel ? item('cancelTableOffer', 'Spieltisch-Angebot abbrechen') : canOffer ? item('offerTable', 'Spieltisch anbieten') : '') +
-      ((offer && offer.canCancel) || canOffer ? '<hr>' : '') +
-      item('pair', 'Handy koppeln') + item('pass', root.Person.label()) + '<hr>' +
-      item('bg', 'Hintergrund …') + item('fit', 'Brett zentrieren') + item('rotL', 'Karte links drehen') + item('rotR', 'Karte rechts drehen') +
-      item('sound', 'Töne ' + (root.Sound.enabled() ? 'ausschalten' : 'einschalten')) + item('help', 'Hilfe &amp; Spielregeln');
+    // Aufbau wie im Spielmenü: Ansicht mit Brett-Zeile, dann Hilfe und Pass, zuletzt die Partie
+    lbPop.innerHTML =
+      item('sound', I.sound, 'Töne ' + (root.Sound.enabled() ? 'ausschalten' : 'einschalten')) +
+      item('bg', I.bg, 'Hintergrund …') +
+      `<div class="mirow">${item('rotL', I.rotL, 'Karte links drehen')}${item('fit', I.fit, 'Brett zentrieren')}${item('rotR', I.rotR, 'Karte rechts drehen')}</div>` + '<hr>' +
+      item('help', I.help, 'Hilfe &amp; Spielregeln') + item('pass', I.key, root.Person.label()) + item('pair', I.ctl, 'Handy koppeln') +
+      (offer && offer.canCancel ? '<hr>' + item('cancelTableOffer', I.stop, 'Spieltisch-Angebot abbrechen') : canOffer ? '<hr>' + item('offerTable', I.tbl, 'Spieltisch anbieten') : '');
     document.body.appendChild(lbPop);
     const r = $('lbMenuBtn').getBoundingClientRect();
     lbPop.style.top = (r.bottom + 6) + 'px';
     lbPop.style.left = Math.max(8, Math.min(innerWidth - lbPop.offsetWidth - 8, r.right - lbPop.offsetWidth)) + 'px';
     $('lbMenuBtn').setAttribute('aria-expanded', 'true');
+    const f = lbPop.querySelector('button'); if (f) f.focus();
     lbPop.addEventListener('click', (e) => {
       const b = e.target.closest('[data-mi]'); if (!b) return;
       const id = b.dataset.mi;
