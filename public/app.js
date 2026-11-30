@@ -440,7 +440,9 @@
     return { x: p.x + dir * SHIP_GAP * (pb.x - pa.x) / len, y: p.y + dir * SHIP_GAP * (pb.y - pa.y) / len, ang: p.ang };
   }
   // Kantenwinkel auf (-90, 90] normieren (90 bleibt 90); so sind Richtung und linke/rechte Seite eindeutig
-  const viewAng = (ang) => { let a = ((ang + 180) % 360 + 360) % 360 - 180; if (a <= -90) a += 180; if (a > 90) a -= 180; return a; };
+  // Strassenbilder gibt es nur fuer die Blickwinkel -30, 0, 30 und 90 Grad: das naechste waehlen (Abstand modulo 180)
+  const ROAD_OS = [-30, 0, 30, 90], rest180 = (x) => ((x % 180) + 270) % 180 - 90;
+  const roadO = (va) => { let best = 0, bd = 1e9; for (const o of ROAD_OS) { const d = Math.abs(rest180(va - o)); if (d < bd) { bd = d; best = o; } } return best; };
   const epos = (k) => {
     let p = posCache.e.get(k);
     if (!p) {
@@ -524,18 +526,18 @@
     syncLayer(L.edge, edges.map(([e, d]) => {
       const ship = d.k === 's';
       const p = ship ? shipPos(e, d.p, v) : epos(e), col = v.players[d.p] ? v.players[d.p].color : 'rot';
-      // Strassen nicht mitdrehen (CSS dreht sie wie die Gebaeude in die Blickrichtung zurueck): das Steinbild wird
-      // fuer die Blickrichtung gezeichnet, also je nach Winkel
-      // (Weltwinkel + Kameradrehung − Blickrichtung) die passende Ausrichtung und linke/rechte Ende waehlen.
-      const rang = ship ? 0 : viewAng(p.ang + cam.rot - cam.crot);
-      let ends = '00';
+      // Steinbild fuer die Blickrichtung: Kantenwinkel auf dem Bildschirm relativ zur Blickrichtung (va) → naechstes
+      // vorhandenes Bild (o), um den Rest auf die Kante gedreht. Diese Drehung (prot) haengt fest an der Karte, die
+      // Strasse liegt also bei jedem Drehwinkel auf ihrer Kante; neu gezeichnet wird nur, wenn ein anderes Bild naeher liegt.
+      let o = 0, prot = 0, ends = '00';
       if (!ship) {
+        const va = p.ang + cam.rot - cam.crot; o = roadO(va); prot = rest180(va - o) + cam.crot - cam.rot;
         const [a, b] = Geom.edgeVerts(e), pa = vpos(a);
-        const wa = (rang - cam.rot + cam.crot) * Math.PI / 180; // Bildrichtung in Weltkoordinaten
+        const wa = (o + prot) * Math.PI / 180; // Bildrichtung in Weltkoordinaten
         const aLeft = (pa.x - p.x) * Math.cos(wa) + (pa.y - p.y) * Math.sin(wa) < 0;
         ends = aLeft ? endKind(a) + endKind(b) : endKind(b) + endKind(a);
       }
-      return { key: e, sig: ship ? 's' + d.p : 'r' + d.p + '|' + ends + '|' + Math.round(rang), make: () => ship ? piece('ship', p.x, p.y, p.ang, Art.ship(col)) : piece('road', p.x, p.y, 0, Art.road(col, rang, ends)) };
+      return { key: e, sig: ship ? 's' + d.p : 'r' + d.p + '|' + ends + '|' + o, make: () => ship ? piece('ship', p.x, p.y, p.ang, Art.ship(col)) : piece('road', p.x, p.y, 0, `<g transform="rotate(${prot.toFixed(2)})">${Art.road(col, o, ends)}</g>`) };
     }), silent ? null : 'pop');
 
     // Ecken; Gebaeudeschatten in eigener Ebene unter den Strassen
@@ -718,7 +720,7 @@
   const toScreen = (x, y, rot) => { const c = Math.cos(rot * RAD), s = Math.sin(rot * RAD); return { x: x * c - y * s, y: x * s + y * c }; };
   let animOn = false, lastT = 0;
   const KMIN = 0.12, KMAX = 2.6;
-  let movingT = 0, viewDirty = false, lastRot = 0, lastCrot = 0, lastVr = null;
+  let movingT = 0, lastVr = null, lastRoadKey = null;
   function applyCam() {
     document.body.classList.add('moving'); clearTimeout(movingT); movingT = setTimeout(() => document.body.classList.remove('moving'), 220);
     const W = board.clientWidth, H = board.clientHeight;
@@ -729,26 +731,21 @@
       world.style.setProperty('--viewrot', vr.toFixed(2) + 'deg');
       lastVr = vr;
     }
-    if (Math.abs(cam.rot - lastRot) > .01 || Math.abs(cam.crot - lastCrot) > .01) viewDirty = true;
-    lastRot = cam.rot; lastCrot = cam.crot;
-  }
-  // Strassenbilder haengen an der Blickrichtung (Stein-Optik); nach einer Drehung neu zeichnen (ohne Einblend-Animation)
-  function settleView() {
-    if (!viewDirty) return;
-    viewDirty = false;
-    const v = V();
-    if (v && st.view && v.phase !== 'lobby') renderBoard(v, true);
+    // Strassen: Kanten haben nur die Weltwinkel 30, -30 und 90 – sobald fuer einen davon ein anderes Steinbild
+    // naeher liegt, sofort neu zeichnen (auch mitten in der Drehung)
+    const rk = [30, -30, 90].map((w) => roadO(w + cam.rot - cam.crot)).join();
+    if (rk !== lastRoadKey) { lastRoadKey = rk; const v = V(); if (v && st.view && v.phase !== 'lobby') renderBoard(v, true); }
   }
   function loop(t) {
     const dt = Math.min(0.05, (t - lastT) / 1000 || 0.016); lastT = t;
     const a = 1 - Math.exp(-dt * 7);
     cam.x += (tgt.x - cam.x) * a; cam.y += (tgt.y - cam.y) * a; cam.k *= Math.pow(tgt.k / cam.k, a); cam.rot += (tgt.rot - cam.rot) * a; cam.crot += (tgt.crot - cam.crot) * a;
     applyCam();
-    if (Math.abs(tgt.x - cam.x) < .2 && Math.abs(tgt.y - cam.y) < .2 && Math.abs(tgt.k / cam.k - 1) < .0007 && Math.abs(tgt.rot - cam.rot) < .05 && Math.abs(tgt.crot - cam.crot) < .05) { Object.assign(cam, tgt); applyCam(); animOn = false; settleView(); return; }
+    if (Math.abs(tgt.x - cam.x) < .2 && Math.abs(tgt.y - cam.y) < .2 && Math.abs(tgt.k / cam.k - 1) < .0007 && Math.abs(tgt.rot - cam.rot) < .05 && Math.abs(tgt.crot - cam.crot) < .05) { Object.assign(cam, tgt); applyCam(); animOn = false; return; }
     requestAnimationFrame(loop);
   }
   function kick(snap) {
-    if (snap || reduced) { Object.assign(cam, tgt); applyCam(); settleView(); return; }
+    if (snap || reduced) { Object.assign(cam, tgt); applyCam(); return; }
     if (!animOn) { animOn = true; lastT = performance.now(); requestAnimationFrame(loop); }
   }
   function area() {

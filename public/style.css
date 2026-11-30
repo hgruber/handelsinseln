@@ -61,9 +61,9 @@ body.moving .hex .chip { transition: none; }
 .hsign { transform: rotate(var(--chiprot, 0deg)); transition: transform .2s; } /* Hafenschild dreht wie die Zahlenchips (um seine Mitte = lokaler Ursprung) */
 body.moving .hsign { transition: none; }
 /* Beim Drehen der Karte bleiben Kachelbild, freistehende Figuren und Nebelfragezeichen in der Blickrichtung
-   aufrecht (gleicher Winkel wie die Zahlenchips); Strassen ebenso, ihr Steinbild wird passend zur Blickrichtung
-   gewaehlt (app.js). Schiffe folgen weiter ihrer Kante. */
-.hex .tart, .piece.road .part, .piece.settlement .part, .piece.city .part, .piece.robber .part, .piece.pirate .part, .hex.fog .q { transform-origin: 0 0; transform: rotate(var(--viewrot, 0deg)); }
+   aufrecht (gleicher Winkel wie die Zahlenchips). Strassen waehlen ihr Steinbild nach der Blickrichtung und drehen es
+   auf die Kante (app.js); Schiffe folgen ihrer Kante. */
+.hex .tart, .piece.settlement .part, .piece.city .part, .piece.robber .part, .piece.pirate .part, .hex.fog .q { transform-origin: 0 0; transform: rotate(var(--viewrot, 0deg)); }
 .hex .ring { fill: none; stroke: #ffd56a; stroke-width: 5; opacity: 0; transition: opacity .2s; pointer-events: none; }
 .hex.hl .ring { opacity: .95; }
 .hex .flash { fill: #fff; opacity: 0; pointer-events: none; }
