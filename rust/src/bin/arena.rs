@@ -3,7 +3,8 @@
 //! Aufruf: `arena [--partien N] [--seed S] [--spieler a,b,c] [--regeln JSON]`
 //! Spielertypen: `baumeister`, `haendler`, `ritter` (Strategie-Bots), `test` (einfacher Testspieler aus bot.rs)
 //! und `auto` (Auto-Modus wie bei Abwesenden: nur Pflichten). `typ/stufe` setzt die Bot-Stärke
-//! (leicht, mittel, stark) nur für diesen Platz, z. B. `ritter/leicht`; sonst gilt `botLevel` aus `--regeln`.
+//! (leicht, mittel, stark; Standard stark), z. B. `ritter/leicht`. Der Typ wählt nur den Platz (Name, Avatar):
+//! jeder Bot würfelt seinen Spielstil je Partie neu.
 //! Die Sitzreihenfolge rotiert von Partie zu Partie, damit kein Typ dauerhaft beginnt.
 //! `--regeln` ist ein Einstellungs-Patch wie in der Lobby, z. B. '{"variant":"nebel"}'.
 #![allow(non_snake_case)]
@@ -60,7 +61,10 @@ fn partie(kinds: &[String], seed: u32, regeln: &Value) -> Result<Ergebnis, Strin
         match t.base.as_str() {
             "auto" => p.auto = true,
             "test" => p.bot = None,
-            b => p.bot = Some(b.to_string()),
+            b => {
+                p.bot = Some(b.to_string());
+                p.bot_level = t.stufe.clone();
+            }
         }
     }
     g.S.settings.planned_players = kinds.len() as u32;
@@ -68,7 +72,6 @@ fn partie(kinds: &[String], seed: u32, regeln: &Value) -> Result<Ergebnis, Strin
     if regeln.as_object().map(|o| !o.is_empty()).unwrap_or(false) {
         g.set_settings(0, regeln).map_err(|e| e.0)?;
     }
-    let stufe = g.S.settings.bot_level.clone();
     g.start(0).map_err(|e| e.0)?;
 
     let mut now: i64 = 1_000_000;
@@ -85,9 +88,7 @@ fn partie(kinds: &[String], seed: u32, regeln: &Value) -> Result<Ergebnis, Strin
                 "auto" => Ok(false),
                 "test" => bot_act(&mut g, pid, &rnd, false),
                 _ => {
-                    g.S.settings.bot_level = t.stufe.clone().unwrap_or_else(|| stufe.clone());
                     let r = bot_play(&mut g, pid, None, &rnd, now);
-                    g.S.settings.bot_level = stufe.clone();
                     match r {
                         Err(_) => bot_act(&mut g, pid, &rnd, true),
                         ok => ok,

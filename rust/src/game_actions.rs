@@ -64,7 +64,11 @@ impl Game {
                 self.S.v += 1;
                 return Ok(());
             }
-            "add_bot" => return self.add_bot(pid, astr(a, "kind")),
+            "add_bot" => return self.add_bot(pid, astr(a, "kind"), astr(a, "level")),
+            "bot_level" => {
+                let target = a.get("pid").and_then(|v| v.as_u64()).map(|x| x as usize).unwrap_or(usize::MAX);
+                return self.set_bot_level(pid, target, astr(a, "level"));
+            }
             "add_table_player" => return self.add_table_player(pid, a),
             "kick" => {
                 let target = match a.get("pid").and_then(|v| v.as_u64()) {

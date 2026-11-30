@@ -38,6 +38,9 @@ fn norm_name(name: &str) -> String {
     name.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
+
+/// Spielstärken der Bots (Lobby: je Bot wählbar).
+pub const BOT_LEVELS: [&str; 3] = ["leicht", "mittel", "stark"];
 impl Game {
     pub fn new_player(&self, name: &str, color: &str, avatar: &str, bot: Option<&str>) -> Player {
         Player {
@@ -62,6 +65,8 @@ impl Game {
             table_guest: None,
             am_tisch: None,
             bm: None,
+            bot_level: bot.map(|_| "stark".to_string()),
+            bot_style: None,
             person_ids: Vec::new(),
             person_id: None,
         }
@@ -171,8 +176,34 @@ impl Game {
         Ok((tok, pid))
     }
 
-    pub fn add_bot(&mut self, pid: usize, kind: Option<&str>) -> Result<(), GameError> {
+    /// Spielstärke eines Bots ändern (Spielleiter; in der Lobby und im laufenden Spiel).
+    pub fn set_bot_level(&mut self, pid: usize, target: usize, level: Option<&str>) -> Result<(), GameError> {
+        self.host_only(pid, "die Bot-Stärke ändern")?;
+        let level = match level {
+            Some(l) if BOT_LEVELS.contains(&l) => l.to_string(),
+            _ => return Err(GameError("Diese Bot-Stärke gibt es nicht.".into())),
+        };
+        let p = match self.S.players.get_mut(target) {
+            Some(p) if p.bot.is_some() => p,
+            _ => return Err(GameError("Das ist kein Bot.".into())),
+        };
+        if p.bot_level.as_deref() == Some(level.as_str()) {
+            return Ok(());
+        }
+        p.bot_level = Some(level.clone());
+        let name = p.name.clone();
+        self.log(format!("{} spielt jetzt {}.", name, level), "sys", Some(target));
+        self.S.v += 1;
+        Ok(())
+    }
+
+    pub fn add_bot(&mut self, pid: usize, kind: Option<&str>, level: Option<&str>) -> Result<(), GameError> {
         self.host_only(pid, "Bots hinzufügen")?;
+        let level = match level {
+            None => "stark",
+            Some(l) if BOT_LEVELS.contains(&l) => l,
+            Some(_) => return Err(GameError("Diese Bot-Stärke gibt es nicht.".into())),
+        };
         let key = kind.unwrap_or("");
         let b0 = match avatars::bot(key) {
             Some(b) => b,
@@ -195,11 +226,12 @@ impl Game {
             .find(|c| !self.S.players.iter().any(|p| p.color == **c))
             .map(|s| s.to_string())
             .unwrap_or_else(|| COLORS[0].to_string());
-        let p = self.new_player(b0.name, &color, b0.avatar, Some(key));
+        let mut p = self.new_player(b0.name, &color, b0.avatar, Some(key));
+        p.bot_level = Some(level.to_string());
         let new_id = p.id;
         self.S.players.push(p);
         self.log(
-            format!("{} (Bot: {}) ist dem Spiel beigetreten.", b0.name, b0.label),
+            format!("{} (Bot, {}) ist dem Spiel beigetreten.", b0.name, level),
             "sys",
             Some(new_id),
         );

@@ -171,6 +171,8 @@ impl Game {
                 p.auto = false;
                 p.auto_turns = 0;
                 p.vanished = false;
+                p.bot_style = None;
+                p.bm = None;
                 p
             })
             .collect();

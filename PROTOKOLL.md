@@ -135,7 +135,6 @@ settings: {                   // gilt in Lobby und im Spiel; änderbar durch den
   longestMin: 5, armyMin: 3,
   leaver: 'uebernahme'|'verschwinden', vanishRounds: 5,   // Verhalten bei verlassenem Spiel (siehe Auto-Modus)
   devReturn: false,                    // Entwicklungskarten mit Zurücklegen ziehen (Stapel nie leer, bank.dev = 999; Verhältnis aus limits.dev)
-  botLevel: 'stark',                   // 'leicht'|'mittel'|'stark': Spielstärke der Bots (auch im Spiel änderbar; fehlt in alten Spielständen → 'stark')
   limits: {
     road:15, ship:15, settlement:5, city:4,   // Zahl 1..99 oder null = unbegrenzt
     dev: {ritter:'standard', siegpunkt:'standard', strassenbau:'standard', erfindung:'standard', monopol:'standard', stadtmauer:0},
@@ -166,6 +165,8 @@ Nur Spielleiter, nur Lobby: `add_table_player {name,color,avatar}` (der erste Ti
 Spieltisch anbieten (Spielleiter, Lobby/Aufbau/Hauptphase, nicht bei `settings.table`): `offer_table` startet ein Angebot an alle anderen Menschen; `table_offer {accept, id}` antwortet, `table_offer_seat {seat, id}` wählt den Platz (Host und Annehmer), `table_offer_cancel {id}` zieht zurück. Der Host wählt im selben Angebot seinen Platz. In der Spieler-Sicht steht `tableOffer: {id, mode:'ask'|'seat'|'wait'|'declined', askAgain, seats, allowed, accepted, declined, pending, ms, canCancel}` (nicht in Zuschauer-/Tisch-Kopien). Frist `TABLE_OFFER_MS` (Standard 60 s); bei Mitglieder-, Host- oder Phasenwechsel verfällt das Angebot. Erfolg: `settings.table=true`, `amTisch=true` für Host und Annehmer, `false` für ablehnende Eingeladene, Sitze gesetzt. Im laufenden Spiel bleibt `order` unverändert; die Sitzordnung läuft im Uhrzeigersinn mit `order`, unpassende Wünsche werden mit `allowed` erneut gefragt. `display` ist bei einem so eingerichteten Tisch nur für `amTisch`-Spieler true; Legacy-Tische und Zuschauer verhalten sich wie bisher.
 Nur Spielleiter: `set_settings {settings:{…}}` (im Spiel und nach Spielende ohne Spielfeld-Einstellungen `variant`, `plannedPlayers`, `dense`; Siegpunkte nur über dem höchsten Stand) (Teilobjekt, wird tief gemischt und serverseitig geprüft → bei Fehler `{error}`),
 `regen_board` (neue Vorschau mit denselben Einstellungen), `kick {pid}`, `close_seats {closed:true|false}`,
+`add_bot {kind:'baumeister'|'haendler'|'ritter', level?:'leicht'|'mittel'|'stark'}` (nur Lobby, Standard `stark`), `bot_level {pid, level}`
+(auch im laufenden Spiel); `players[].botLevel` steht in der View (nur bei Bots). Der gewürfelte Spielstil (`botStyle`) bleibt im Server.
 `rename {name}` (Spielname, höchstens 40 Zeichen, leer stellt den Standardnamen „Spiel N“ wieder her; in der Spieleliste als `name`, in der Sicht als `gameName`).
 Nur Spielleiter, im laufenden Spiel: `end_game` (beendet das Spiel sofort, alle bekommen `stats`).
 Im Spiel: `take_over {kind:'edge'|'vert', key}` (Infrastruktur eines Verlassenen übernehmen, braucht Nachbarschaft zur eigenen Infrastruktur, belegt den „Schiff versetzen“-Zug).

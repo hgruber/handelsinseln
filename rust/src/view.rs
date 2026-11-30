@@ -329,6 +329,9 @@ impl Game {
                 o.insert("color".into(), json!(p.color));
                 o.insert("avatar".into(), json!(p.avatar));
                 o.insert("bot".into(), json!(p.bot));
+                if p.bot.is_some() {
+                    o.insert("botLevel".into(), json!(p.bot_level.as_deref().unwrap_or("stark")));
+                }
                 o.insert("seat".into(), json!(p.seat));
                 o.insert("tableGuest".into(), json!(p.is_table_guest()));
                 o.insert("amTisch".into(), json!(p.am_tisch));

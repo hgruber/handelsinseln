@@ -17,11 +17,13 @@
   ];
   // Bots: feste Avatare, Namen und Spielstil; Menschen können sie nicht wählen
   const BOTS = {
-    baumeister: { avatar: 'biber', name: 'Bruno Biber', label: 'Baumeister', desc: 'Baut Straßen und Siedlungen, jagt den Längsten Handelsweg.' },
-    haendler: { avatar: 'papagei', name: 'Polly Profit', label: 'Händler', desc: 'Sucht Häfen, tauscht ständig und baut früh Städte.' },
-    ritter: { avatar: 'ente', name: 'Sir Quakalot', label: 'Ritter', desc: 'Kauft Entwicklungskarten, sammelt Ritter, plagt den Führenden mit dem Räuber.' },
+    baumeister: { avatar: 'biber', name: 'Bruno Biber', desc: 'Würfelt in jeder Partie einen neuen Spielstil – mal Straßen und Siedlungen, mal Häfen und Handel, mal Entwicklungskarten und Ritter.' },
+    haendler: { avatar: 'papagei', name: 'Polly Profit', desc: 'Würfelt in jeder Partie einen neuen Spielstil – mal Straßen und Siedlungen, mal Häfen und Handel, mal Entwicklungskarten und Ritter.' },
+    ritter: { avatar: 'ente', name: 'Sir Quakalot', desc: 'Würfelt in jeder Partie einen neuen Spielstil – mal Straßen und Siedlungen, mal Häfen und Handel, mal Entwicklungskarten und Ritter.' },
   };
+  // Spielstärken der Bots (wie BOT_LEVELS in rust/src/game_lobby.rs)
+  const BOT_LEVELS = [['leicht', 'Leicht'], ['mittel', 'Mittel'], ['stark', 'Stark']];
   const BOT_AVATARS = Object.values(BOTS).map((b) => b.avatar);
-  const api = { HUMAN, BOTS, BOT_AVATARS, HUMAN_IDS: HUMAN.map((a) => a.id), ALL_IDS: [...HUMAN.map((a) => a.id), ...BOT_AVATARS] };
+  const api = { HUMAN, BOTS, BOT_LEVELS, BOT_AVATARS, HUMAN_IDS: HUMAN.map((a) => a.id), ALL_IDS: [...HUMAN.map((a) => a.id), ...BOT_AVATARS] };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Avatars = api;
 })(typeof self !== 'undefined' ? self : this);

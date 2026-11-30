@@ -25,6 +25,55 @@ struct Persona {
     trust: bool,
     /// Wert einer Entwicklungskarte als Ziel (Stadt/Siedlung ≈ 1,4–1,7).
     dev_val: f64,
+    /// Vorliebe je Ziel in der Reihenfolge von `goals`.
+    goal_pref: [f64; 4],
+    /// Nutzen des Kartenkaufs gegenüber Stadt (10) und Siedlung (9).
+    dev_buy: f64,
+}
+
+/// Die drei Grundstile; ein Bot mischt sie je Partie zufällig.
+const STILE: [&str; 3] = ["baumeister", "haendler", "ritter"];
+const PREF: [f64; 4] = [1.15, 1.05, 0.95, 0.85];
+
+/// Stil aus einer Mischung der Grundstile: Zahlen werden überblendet, Ja/Nein-Eigenschaften
+/// entscheidet die Mehrheit, die Zielvorlieben werden gemischt und danach sortiert.
+fn persona_mix(w: &[f64; 3]) -> Persona {
+    let ps: Vec<Persona> = STILE.iter().map(|k| persona(k)).collect();
+    let b = |f: &dyn Fn(&Persona) -> f64| -> f64 { (0..3).map(|i| w[i] * f(&ps[i])).sum() };
+    let mut res_w = [0.0; 5];
+    for (j, x) in res_w.iter_mut().enumerate() {
+        *x = b(&|p| p.res_w[j]);
+    }
+    let mut goals: Vec<(&'static str, f64)> = ["settlement", "city", "dev", "road"]
+        .iter()
+        .map(|g| (*g, b(&|p| PREF[p.goals.iter().position(|x| x == g).unwrap_or(3)])))
+        .collect();
+    goals.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
+    Persona {
+        res_w,
+        var_w: b(&|p| p.var_w),
+        port_w: b(&|p| p.port_w),
+        exp_w: b(&|p| p.exp_w),
+        goals: [goals[0].0, goals[1].0, goals[2].0, goals[3].0],
+        edge_min: b(&|p| p.edge_min),
+        road_lust: b(&|p| if p.road_lust { 1.0 } else { 0.0 }) >= 0.5,
+        offers: b(&|p| p.offers as f64).round() as u32,
+        knight: if b(&|p| if p.knight == "immer" { 1.0 } else { 0.0 }) >= 0.5 { "immer" } else { "bedarf" },
+        trust: b(&|p| if p.trust { 1.0 } else { 0.0 }) >= 0.5,
+        dev_val: b(&|p| p.dev_val),
+        goal_pref: [goals[0].1, goals[1].1, goals[2].1, goals[3].1],
+        dev_buy: b(&|p| p.dev_buy),
+    }
+}
+
+/// Zufällige Mischung (gleichverteilt auf dem Simplex).
+fn draw_style(rnd: &Arc<Mutex<Rng>>) -> [f64; 3] {
+    let mut e = [0.0; 3];
+    for x in e.iter_mut() {
+        *x = -(1.0 - r(rnd)).max(1e-12).ln();
+    }
+    let s: f64 = e.iter().sum();
+    [e[0] / s, e[1] / s, e[2] / s]
 }
 
 fn persona(kind: &str) -> Persona {
@@ -41,6 +90,8 @@ fn persona(kind: &str) -> Persona {
             knight: "bedarf",
             trust: true,
             dev_val: 0.5,
+            goal_pref: PREF,
+            dev_buy: 3.5,
         },
         "ritter" => Persona {
             res_w: [0.9, 0.9, 1.15, 1.2, 1.2],
@@ -54,6 +105,8 @@ fn persona(kind: &str) -> Persona {
             knight: "immer",
             trust: false,
             dev_val: 1.1,
+            goal_pref: PREF,
+            dev_buy: 6.5,
         },
         _ => Persona {
             res_w: [1.1, 1.1, 0.95, 1.05, 1.0],
@@ -67,6 +120,8 @@ fn persona(kind: &str) -> Persona {
             knight: "bedarf",
             trust: false,
             dev_val: 0.5,
+            goal_pref: PREF,
+            dev_buy: 3.5,
         },
     }
 }
@@ -148,15 +203,15 @@ pub fn bot_play(
         };
         (pl.bot.clone().or_else(|| as_kind.map(|s| s.to_string())), pl.left)
     };
-    let kind = match kind {
-        Some(k) if !left => k,
-        _ => return Ok(false),
-    };
+    // Nur Bots spielen (der Schlüssel wählt Name und Avatar; der Stil wird je Partie gewürfelt).
+    if kind.is_none() || left {
+        return Ok(false);
+    }
     if game.S.phase != "setup" && game.S.phase != "main" {
         return Ok(false);
     }
     // Bot-Stärke: auf leicht/mittel trifft ein Teil der Entscheidungen der einfache Testspieler (bot.rs).
-    let noise = match game.S.settings.bot_level.as_str() {
+    let noise = match game.pl(pid).bot_level.as_deref().unwrap_or("stark") {
         "leicht" => 0.5,
         "mittel" => 0.2,
         _ => 0.0,
@@ -164,7 +219,15 @@ pub fn bot_play(
     if noise > 0.0 && r(rnd) < noise {
         return crate::bot::bot_act(game, pid, rnd, false);
     }
-    let p = persona(&kind);
+    let style = match game.pl(pid).bot_style {
+        Some(s) => s,
+        None => {
+            let s = draw_style(rnd);
+            game.pl_mut(pid).bot_style = Some(s);
+            s
+        }
+    };
+    let p = persona_mix(&style);
     let v = game.view(Some(pid));
     let win = num(&v, "winPoints");
     let turn_no = game.S.turn_no;
@@ -338,7 +401,7 @@ pub fn bot_play(
                 }
                 _ => continue,
             };
-            let pref = [1.15, 1.05, 0.95, 0.85][i];
+            let pref = p.goal_pref[i];
             let sc = value * pref / (eta(&cost_map(g)) + 2.0);
             if best.map(|b| sc > b.1).unwrap_or(true) {
                 best = Some((*g, sc));
@@ -824,7 +887,7 @@ pub fn bot_play(
         opts.push((
             "buy_dev".into(),
             serde_json::json!({}),
-            if kind == "ritter" { 6.5 } else { 3.5 },
+            p.dev_buy,
         ));
     }
     let mut edges: Vec<(String, String, String, f64)> = Vec::new();

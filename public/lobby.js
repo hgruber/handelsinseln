@@ -16,7 +16,7 @@
   // ======================================================================================
   // Anmeldung: Name, Farbe, Spieleliste
   // ======================================================================================
-  const L = { botsOpen: false, games: [], mine: new Map(), sel: null, color: null, avatar: null, timer: 0, notice: '', err: '' };
+  const L = { botsOpen: false, addLvl: {}, games: [], mine: new Map(), sel: null, color: null, avatar: null, timer: 0, notice: '', err: '' };
   const AVS = root.Avatars;
   const joinable = () => L.games.filter((g) => g.joinable !== false);
   const selGame = () => L.games.find((g) => g.id === L.sel) || null;
@@ -261,13 +261,20 @@
   }
   function loginShown() { renderGames(); pollGames(); ladeMeine(); }
   function setNotice(t) { L.notice = t || ''; }
+  // Bot in der Spielerliste: Etikett mit Stärke; der Spielleiter stellt sie direkt um
+  function botLvlHTML(p, i, host) {
+    const cur = p.botLevel || 'stark', name = AVS.BOT_LEVELS.find(([x]) => x === cur);
+    const tag = `<span class="botTag" title="${C.esc((AVS.BOTS[p.bot] || {}).desc || '')}">Bot${host ? '' : ' · ' + C.esc(name ? name[1] : cur)}</span>`;
+    if (!host) return tag;
+    return tag + `<span class="lvlseg" role="radiogroup" aria-label="Stärke von ${C.esc(p.name)}">${AVS.BOT_LEVELS.map(([x, l]) => `<button type="button" role="radio" data-setlvl="${i}" data-val="${x}" class="${x === cur ? 'on' : ''}" aria-checked="${x === cur}" title="Stärke: ${l}">${l}</button>`).join('')}</span>`;
+  }
 
   // ======================================================================================
   // Einstellungs-Schema (Vorgaben + Beschriftungen) – auch fuer die Info-Anzeige im Spiel
   // ======================================================================================
   const DEF = {
     dense: true, dice: 'manuell', robber: 'manuell', winPoints: 14, handLimit: 7, bankRate: 4, playerTrade: true,
-    islandBonus: 2, islandBonusMax: 2, longestMin: 5, armyMin: 3, goldHome: true, goldStart: false, goldRate: 3, leaver: 'uebernahme', vanishRounds: 5, devReturn: false, botLevel: 'stark',
+    islandBonus: 2, islandBonusMax: 2, longestMin: 5, armyMin: 3, goldHome: true, goldStart: false, goldRate: 3, leaver: 'uebernahme', vanishRounds: 5, devReturn: false,
     limits: {
       road: 15, ship: 15, settlement: 5, city: 4, dev: Object.fromEntries(window.Rules.DEV.map((k) => [k, k === 'stadtmauer' ? 0 : 'standard'])),
       bank: Object.fromEntries(RES.map((r) => [r, null])),
@@ -290,7 +297,6 @@
         { path: 'dice', type: 'seg', label: 'Auto Ablauf', tip: 'Auto: Der Server würfelt sofort nach Zugende, Hinweise blenden sich selbst aus, Karten fliegen schnell. Manuell: der Spieler klickt „Würfeln“, Hinweise werden weggeklickt, Karten fliegen langsam. Lässt sich im Spiel über das Menü umschalten.', opts: [['manuell', 'Manuell'], ['auto', 'Auto']] },
         { path: 'robber', type: 'seg', label: 'Räuber versetzen', tip: 'Automatisch: Räuber/Pirat und Opfer werden vom Server gewählt.', opts: [['manuell', 'Manuell'], ['auto', 'Automatisch']] },
         { path: 'playerTrade', type: 'seg', label: 'Spielerhandel', tip: 'Aus: nur Handel mit der Bank.', opts: [[true, 'Erlaubt'], [false, 'Nur Bank']] },
-        { path: 'botLevel', type: 'seg', label: 'Bot-Stärke', tip: 'Wie gut die Bots (Baumeister, Händler, Ritter) spielen. Leicht und Mittel lassen sie öfter einfache Züge machen. Der Autopilot für abwesende Spieler bleibt gleich. Lässt sich auch im Spiel ändern.', opts: [['leicht', 'Leicht'], ['mittel', 'Mittel'], ['stark', 'Stark']] },
       ] },
       { id: 'regeln', title: 'Regeln', rows: [
         { path: 'winPoints', type: 'num', label: 'Siegpunkte zum Sieg', min: 3, max: 30 },
@@ -562,7 +568,7 @@
     if (!(act && act.matches && act.matches('#lobbyList input[type=range]'))) {
       C.setHTML($('lobbyList'), v.players.map((p, i) => {
         const off = !p.connected && !p.gone;
-        return `<li class="${i === me ? 'me' : ''}${off ? ' off' : ''}" data-pid="${i}" style="--pc:${C.colorOf(i)}">${C.avatar(i, 42)}<span class="nm">${C.esc(p.name)}</span>${p.bot ? `<span class="botTag" title="${C.esc((AVS.BOTS[p.bot] || {}).desc || '')}">Bot · ${C.esc((AVS.BOTS[p.bot] || {}).label || '')}</span>` : ''}` +
+        return `<li class="${i === me ? 'me' : ''}${off ? ' off' : ''}" data-pid="${i}" style="--pc:${C.colorOf(i)}">${C.avatar(i, 42)}<span class="nm">${C.esc(p.name)}</span>${p.bot ? botLvlHTML(p, i, host) : ''}` +
           `${i === v.host ? '<span class="crown" title="Spielleiter">♛ Spielleiter</span>' : ''}${i === me ? '<span class="you">du</span>' : ''}` +
           `${off ? '<span class="away" title="Die Verbindung ist unterbrochen.">getrennt</span>' : ''}${p.auto ? '<span class="away auto" title="Der Auto-Modus spielt für diesen Spieler.">Auto</span>' : ''}` +
           `${p.tableGuest ? '<span class="botTag" title="Sitzt am digitalen Spieltisch">Tisch</span>' : ''}${root.Voice && !p.bot && !p.tableGuest ? root.Voice.badge(i) + (i !== me && root.Voice.inVoice(i) ? root.Voice.rowCtl(i) : '') : ''}` +
@@ -579,7 +585,9 @@
     C.setHTML($('lbTbl'), tblBtn); // „Tischspieler anlegen“ sitzt rechts neben „Spieler 1/6“
     C.setHTML($('lobbyBots'), (tbl ? tableHTML(v) : '') + (host && avail.length ? `<details class="botdrop"${L.botsOpen ? ' open' : ''}><summary><span>Bots hinzufügen</span><small>${avail.length} verfügbar</small></summary><div class="botcards">` + avail.map(([k, b]) => {
       const dis = full || !!v.closed || busy;
-      return `<div class="botcard"><img src="img/av/${b.avatar}.webp" alt="" draggable="false"><div class="bi"><b>${C.esc(b.name)}</b> <span class="botTag">${C.esc(b.label)}</span><small>${C.esc(b.desc)}</small></div>` +
+      const lv = L.addLvl[k] || 'stark';
+      return `<div class="botcard"><img src="img/av/${b.avatar}.webp" alt="" draggable="false"><div class="bi"><b>${C.esc(b.name)}</b><small>${C.esc(b.desc)}</small>` +
+        `<span class="lvlseg" role="radiogroup" aria-label="Stärke von ${C.esc(b.name)}">${AVS.BOT_LEVELS.map(([x, l]) => `<button type="button" role="radio" data-addlvl="${k}" data-val="${x}" class="${x === lv ? 'on' : ''}" aria-checked="${x === lv}">${l}</button>`).join('')}</span></div>` +
         `<button type="button" class="btn small gold" data-addbot="${k}" ${dis ? 'disabled' : ''} title="${full ? 'Das Spiel ist voll' : v.closed ? 'Die Plätze sind als besetzt erklärt' : 'Als Mitspieler hinzufügen'}">Hinzufügen</button></div>`;
     }).join('') + '</div></details>' : ''));
 
@@ -690,7 +698,9 @@
       const vc = e.target.closest('[data-var]'); if (vc && !vc.disabled && isHost()) { ovr.set('variant', { val: vc.dataset.var, until: Infinity }); queue('variant', vc.dataset.var); renderLobby(v); return; }
       const pl = e.target.closest('[data-plan]'); if (pl && !pl.disabled && isHost()) { const n = Math.max(2, Math.min(v.maxPlayers || 6, (eff('plannedPlayers') || 2) + Number(pl.dataset.plan))); queue('plannedPlayers', n); renderLobby(v); return; }
       const at = e.target.closest('[data-addtable]'); if (at && !at.disabled && isHost()) { Menu.showTablePlayer(); return; }
-      const ab = e.target.closest('[data-addbot]'); if (ab && !ab.disabled && isHost()) { ab.disabled = true; await C.act('add_bot', { kind: ab.dataset.addbot }); return; }
+      const ab = e.target.closest('[data-addbot]'); if (ab && !ab.disabled && isHost()) { ab.disabled = true; await C.act('add_bot', { kind: ab.dataset.addbot, level: L.addLvl[ab.dataset.addbot] || 'stark' }); return; }
+      const al = e.target.closest('[data-addlvl]'); if (al && isHost()) { L.addLvl[al.dataset.addlvl] = al.dataset.val; renderLobby(v); return; }
+      const sl = e.target.closest('[data-setlvl]'); if (sl && !sl.disabled && isHost()) { await C.act('bot_level', { pid: Number(sl.dataset.setlvl), level: sl.dataset.val }); return; }
       const cs = e.target.closest('[data-closeseats]'); if (cs && !cs.disabled) { await C.act('close_seats', { closed: cs.dataset.closeseats === '1' }); return; }
       const rg = e.target.closest('[data-regen]'); if (rg && !rg.disabled) { rg.disabled = true; await C.act('regen_board'); setTimeout(() => { rg.disabled = false; }, 500); return; }
       const k = e.target.closest('[data-kick]');

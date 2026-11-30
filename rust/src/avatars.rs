@@ -10,13 +10,12 @@ pub struct BotDef {
     pub key: &'static str,
     pub avatar: &'static str,
     pub name: &'static str,
-    pub label: &'static str,
 }
 
 pub const BOTS: [BotDef; 3] = [
-    BotDef { key: "baumeister", avatar: "biber", name: "Bruno Biber", label: "Baumeister" },
-    BotDef { key: "haendler", avatar: "papagei", name: "Polly Profit", label: "Händler" },
-    BotDef { key: "ritter", avatar: "ente", name: "Sir Quakalot", label: "Ritter" },
+    BotDef { key: "baumeister", avatar: "biber", name: "Bruno Biber" },
+    BotDef { key: "haendler", avatar: "papagei", name: "Polly Profit" },
+    BotDef { key: "ritter", avatar: "ente", name: "Sir Quakalot" },
 ];
 
 pub fn bot(key: &str) -> Option<&'static BotDef> {

@@ -65,7 +65,7 @@ GitHub-Release). Pusht nie. Deploy der eigenen Installation ist betreiberspezifi
   (`BOT_MS`). `rust/src/server.rs`/`http.rs` – HTTP/HTTPS, statische Dateien aus `public/` und `/shared`, SSE
   (`/api/events`), `POST /api/act`, Signalweg, Persistenz (`DATA_DIR/state.json`, `partien.jsonl`). `rust/src/tls.rs` –
   selbstsigniertes Zertifikat (oder `TLS_CERT`/`TLS_KEY`) in `DATA_DIR/tls`.
-- `rust/src/bot.rs` (Autopilot für Abwesende) und `botplay.rs` (Baumeister/Händler/Ritter) – nutzen nur öffentliche
+- `rust/src/bot.rs` (Autopilot für Abwesende) und `botplay.rs` (Stil je Partie aus Baumeister/Händler/Ritter gemischt, Stärke je Bot) – nutzen nur öffentliche
   Informationen und führen je Aufruf höchstens **eine** Aktion aus.
 - `rust/src/arm.rs` – Controller-Ansicht („arm/pick”); ihr Zustand liegt am **Raum** (`room.arm`), nicht in `S`, und wird
   nicht gespeichert.

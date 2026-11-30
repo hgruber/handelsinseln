@@ -97,6 +97,12 @@ pub struct Player {
     pub am_tisch: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub bm: Option<BotMemory>,
+    /// Spielstärke eines Bots: leicht, mittel, stark (fehlt = stark).
+    #[serde(rename = "botLevel", skip_serializing_if = "Option::is_none", default)]
+    pub bot_level: Option<String>,
+    /// Gewürfelter Spielstil eines Bots für die laufende Partie (Mischung der drei Grundstile).
+    #[serde(rename = "botStyle", skip_serializing_if = "Option::is_none", default)]
+    pub bot_style: Option<[f64; 3]>,
     /// Pseudonyme der Personen (HMAC aus dem Spielerpass und der serverId). Mehrere Geräte
     /// desselben Platzes können verschiedene Pässe haben; jeder darf die Partie wiederfinden.
     #[serde(rename = "personIds", skip_serializing_if = "Vec::is_empty", default)]

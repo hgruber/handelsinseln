@@ -725,12 +725,44 @@ fn lobby_farbe_name_max_sechs_host_und_reconnect() {
 fn bot_weicht_der_farbe_eines_menschen() {
     let mut g = Game::new(Arc::new(Mutex::new(Rng::seeded(1))), "test", "Test");
     g.join("Anna", "rot", None, None).unwrap();
-    g.add_bot(0, Some("baumeister")).unwrap();
+    g.add_bot(0, Some("baumeister"), None).unwrap();
     let bot = g.S.players.iter().find(|p| p.bot.is_some()).unwrap().id;
     assert_eq!(g.S.players[bot].color, "blau");
     g.join("Ben", "blau", None, None).unwrap();
     assert_eq!(g.S.players[bot].color, "orange", "Bot weicht zuerst");
     assert_eq!(g.S.players.iter().find(|p| p.name == "Ben").unwrap().color, "blau");
+}
+
+#[test]
+fn bot_staerke_je_bot_und_stil_je_partie() {
+    let rnd = Arc::new(Mutex::new(Rng::seeded(5)));
+    let mut g = Game::new(rnd.clone(), "test", "Test");
+    g.join("Anna", "rot", None, None).unwrap();
+    g.join("Ben", "blau", None, None).unwrap();
+    g.act(0, &json!({ "type": "add_bot", "kind": "haendler", "level": "leicht" })).unwrap();
+    g.act(0, &json!({ "type": "add_bot", "kind": "ritter" })).unwrap();
+    expect_act_err(&mut g, 0, json!({ "type": "add_bot", "kind": "baumeister", "level": "extrem" }), "Bot-Stärke");
+    let v = g.view(Some(1));
+    assert_eq!(v["players"][2]["botLevel"], "leicht");
+    assert_eq!(v["players"][3]["botLevel"], "stark", "Standard ist stark");
+    assert!(v["players"][0].get("botLevel").is_none(), "Menschen haben keine Stärke");
+    expect_act_err(&mut g, 1, json!({ "type": "bot_level", "pid": 2, "level": "stark" }), "Spielleiter");
+    expect_act_err(&mut g, 0, json!({ "type": "bot_level", "pid": 1, "level": "stark" }), "kein Bot");
+    g.act(0, &json!({ "type": "bot_level", "pid": 2, "level": "mittel" })).unwrap();
+    assert_eq!(g.S.players[2].bot_level.as_deref(), Some("mittel"));
+
+    // Der Stil wird beim ersten Bot-Zug gewürfelt, bleibt in der Partie gleich und verschwindet mit ihr.
+    g.act(0, &json!({ "type": "start" })).unwrap();
+    assert!(g.S.players[3].bot_style.is_none());
+    let _ = handelsinseln::botplay::bot_play(&mut g, 3, None, &rnd, 0);
+    let st = g.S.players[3].bot_style.expect("Stil gewürfelt");
+    assert!((st.iter().sum::<f64>() - 1.0).abs() < 1e-9 && st.iter().all(|x| *x >= 0.0));
+    let _ = handelsinseln::botplay::bot_play(&mut g, 3, None, &rnd, 0);
+    assert_eq!(g.S.players[3].bot_style, Some(st));
+    assert!(g.view(Some(0))["players"][3].get("botStyle").is_none(), "Stil bleibt geheim");
+    g.reset(true);
+    assert!(g.S.players[3].bot_style.is_none());
+    assert_eq!(g.S.players[2].bot_level.as_deref(), Some("mittel"), "Stärke bleibt bei neuer Partie");
 }
 
 #[test]

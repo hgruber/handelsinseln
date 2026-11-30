@@ -9,7 +9,7 @@ Ein Mehrspieler-Brettspiel im Browser für 2–6 Spieler – ohne Konto, ohne In
 am PC, am Tablet, am Handy oder gemeinsam an einem digitalen Spieltisch.</p>
 
 <p align="center">
-  <em>4 Kartenwelten · Bots mit Persönlichkeit · Sprachchat · Zuschauer · PWA</em><br>
+  <em>4 Kartenwelten · Bots in drei Stärken · Sprachchat · Zuschauer · PWA</em><br>
   <strong>Der ganze Server: ein einziges Binary unter 5 MB.</strong> Kein Node, kein Python, keine Datenbank – statisch gelinkter
   Rust-Server im Container ohne Shell. Auf einem Raspberry Pi genauso zu Hause wie auf dem Heimserver.
 </p>
@@ -41,7 +41,8 @@ Siegpunktzahl erreicht (standardmäßig 14), gewinnt.
 - **Schiffe, Piraten, Gold:** Schiffe verbinden Küsten, der Pirat blockiert Seewege und stiehlt von Schiffsbesitzern; Goldfelder
   liefern Rohstoffe nach freier Wahl.
 - **Handel mit Charakter:** Bankkurse, 3:1- und 2:1-Häfen, Angebote an alle, Gegenangebote und Bestätigung – alles in der Oberfläche.
-- **Bots, Auto-Modus, Übernahme:** Bruno Biber, Polly Profit und Sir Quakalot spielen mit eigenen Strategien. Wer kurz weg ist,
+- **Bots, Auto-Modus, Übernahme:** Bruno Biber, Polly Profit und Sir Quakalot spielen leicht, mittel oder stark (in der Lobby je
+  Bot wählbar) und würfeln in jeder Partie einen neuen Spielstil, damit sie nicht berechenbar werden. Wer kurz weg ist,
   wird automatisch vertreten; wer das Spiel verlässt, dessen Infrastruktur kann übernommen werden oder verschwindet.
 - **Mehr als ein Spielbrett:** digitaler Spieltisch, Zuschaueransicht, Gerätekopplung an ein Handy, Sprachchat, Statistik nach
   Spielende und eine installierbare App (PWA) für Android und iPhone.
@@ -242,8 +243,7 @@ Stummschalten ist immer möglich (Knopf im Spiel und im Menü, optional Push-to-
 Standard ist die klassische Regel. In der Lobby (Seitenleiste „Regeln“) und im laufenden Spiel („Spiel ändern“) lassen sich unter
 anderem einstellen: Auto-Ablauf (manuell/automatisch), Variante, Räuber manuell/automatisch, Siegpunkte, Handkartenlimit, Bankkurs,
 Spielerhandel, Inselpunkte, Minima für Längster Handelsweg und Stärkste Schutzmacht, Vorräte (Straßen, Schiffe, Siedlungen, Städte,
-Bank, aufdeckbare Felder, Wertechips), Entwicklungskarten je Art, die Hausregel Stadtmauer und die Bot-Stärke
-(leicht, mittel, stark; Standard stark).
+Bank, aufdeckbare Felder, Wertechips), Entwicklungskarten je Art sowie die Hausregel Stadtmauer.
 
 <details>
 <summary><strong>Wichtige Umgebungsvariablen</strong></summary>
