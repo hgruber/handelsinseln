@@ -10,7 +10,7 @@ am PC, am Tablet, am Handy oder gemeinsam an einem digitalen Spieltisch.</p>
 
 <p align="center">
   <em>4 Kartenwelten · Bots in drei Stärken · Sprachchat · Zuschauer · PWA</em><br>
-  <strong>Der ganze Server: ein einziges Binary unter 5 MB.</strong> Kein Node, kein Python, keine Datenbank – statisch gelinkter
+  <strong>Der ganze Server: ein einziges Binary, rund 5 MB.</strong> Kein Node, kein Python, keine Datenbank – statisch gelinkter
   Rust-Server im Container ohne Shell. Auf einem Raspberry Pi genauso zu Hause wie auf dem Heimserver.
 </p>
 
@@ -18,7 +18,7 @@ am PC, am Tablet, am Handy oder gemeinsam an einem digitalen Spieltisch.</p>
 
 ## Schnellstart
 
-Ein Befehl lädt das Image und startet das Spiel – der komplette Server ist ein statisch gelinktes Rust-Binary unter 5 MB:
+Ein Befehl lädt das Image und startet das Spiel – der komplette Server ist ein statisch gelinktes Rust-Binary, rund 5 MB:
 
 ```bash
 docker run -d --name handelsinseln -p 8080:8080 ghcr.io/hgruber/handelsinseln:latest
@@ -207,7 +207,7 @@ podman run -d --name handelsinseln -p 8080:8080 -p 8443:8443 \
   -v handelsinseln-data:/data ghcr.io/hgruber/handelsinseln:latest
 ```
 
-Der Server ist ein statisch gelinktes Rust-Binary im `scratch`-Container: rund **4,9 MB**, keine Shell, keine Laufzeit-Abhängigkeiten.
+Der Server ist ein statisch gelinktes Rust-Binary im `scratch`-Container: rund **5 MB**, keine Shell, keine Laufzeit-Abhängigkeiten.
 TLS ist eingebaut: Ohne weitere Angabe lauscht er zusätzlich auf 8443 mit einem selbstsignierten Zertifikat. Namen und IP-Adressen für
 das Zertifikat kommen aus `TLS_HOSTS` (z. B. `-e TLS_HOSTS=handelsinseln.lan,<LAN-Adresse>`). Hinter einem Reverse-Proxy
 `-e HTTPS_PORT=0` setzen und nur 8080 veröffentlichen.
@@ -292,7 +292,7 @@ kommt bei Ritter „Standard“ ein Ritter hinzu).
 
 ## Technik
 
-- **Server:** Rust, ein statisch gelinktes Binary, `scratch`-Container, rund 4,9 MB. Kein Node, kein Python, keine Datenbank zur Laufzeit.
+- **Server:** Rust, ein statisch gelinktes Binary, `scratch`-Container, rund 5 MB. Kein Node, kein Python, keine Datenbank zur Laufzeit.
 - **Client:** Vanilla JavaScript ohne Build-Schritt und ohne Framework; SVG-Brett mit Diff-Rendering, Service Worker/PWA.
 - **Protokoll:** HTTP/1.1, Server-Sent Events für den Spielzustand, JSON-Aktionen über `POST /api/act`. Der Zustand ist serde-JSON und
   damit speicherbar; die Spiellogik liegt vollständig im Server, der Client rendert nur die Sicht.
