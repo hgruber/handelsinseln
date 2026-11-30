@@ -10,7 +10,7 @@ from lib import check, finish, problems, shots, start_server
 
 SHOTS = shots('table_offer')
 
-server, BASE = start_server(TICK_MS=300, TABLE_OFFER_MS=15000)
+server, BASE = start_server(TICK_MS=300, TABLE_OFFER_MS=60000)
 try:
     with sync_playwright() as p:
         b = p.chromium.launch()
