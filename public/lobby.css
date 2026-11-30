@@ -174,7 +174,7 @@ li.speaking, .pc.speaking { border-color: #4ee08a; }
 .vlist .nm { font: 700 16px var(--serif); }
 
 /* ================= Menue ================= */
-.menu-pop { position: fixed; z-index: 60; width: 250px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); overflow-y: auto; padding: 5px; display: grid; gap: 1px; animation: fade .15s both; }
+.menu-pop { position: fixed; z-index: 60; width: 270px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); overflow-y: auto; padding: 5px; display: grid; gap: 1px; animation: fade .15s both; }
 /* Ohne Unschärfe (Kamera bewegt sich, z. B. die Lobby-Vorschau) fast deckend wie die Dialoge, sonst scheint der Inhalt scharf durch */
 body.moving .menu-pop { background: linear-gradient(180deg, rgba(27, 45, 76, .96), rgba(10, 20, 38, .97)); }
 .menu-pop hr { border: 0; border-top: 1px solid var(--line); margin: 3px 5px; width: calc(100% - 10px); }
