@@ -4,6 +4,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
 ## [Unveröffentlicht]
 
+## [1.2.3] - 2026-11-30
+
 ### Hinzugefügt
 - **Bot-Stärke je Bot:** Beim Hinzufügen eines Bots wählt der Spielleiter in der Lobby Leicht, Mittel oder Stark (Standard); in der Spielerliste lässt sich die Stärke jedes Bots umstellen. Die Bot-Karten zeigen nur Name und Stärke, die Beschreibung steht im Tooltip. Auf Leicht und Mittel macht ein Teil der Entscheidungen nur einfache Züge; im Dreikampf gewinnt Stark rund 70 %, Mittel rund 24 % und Leicht rund 6 % der Partien. Der Auto-Modus für Abwesende bleibt unverändert; ältere Spielstände laden ihre Bots mit „Stark“.
 - **Bot-Arena:** Das Binary `arena` (`rust/target/release/arena --help`) spielt Partien nur mit Bots ohne Server, rotiert die Sitzreihenfolge und zeigt Siegquoten, Durchschnittspunkte und Züge je Partie. Einstellbar sind Zahl der Partien, Seed, Spielertypen samt Stärke je Platz (`ritter/leicht`) und ein Regel-Patch wie in der Lobby.
