@@ -102,8 +102,11 @@ fn bad<T>(m: impl Into<String>) -> Result<T, SettingsError> {
     Err(SettingsError(m.into()))
 }
 
+/// Entwicklungskarten, die standardmäßig nicht im Stapel liegen.
+pub const HAUSREGEL_DEV: [&str; 4] = ["stadtmauer", "bergbau", "bewaesserung", "alchemie"];
+
 fn dev_std(k: &str) -> DevLimit {
-    if k == "stadtmauer" {
+    if HAUSREGEL_DEV.contains(&k) {
         DevLimit::N(0)
     } else {
         DevLimit::Standard

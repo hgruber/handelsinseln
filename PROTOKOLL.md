@@ -21,7 +21,9 @@ Bei jedem Fehlerfall ändert sich der Zustand nicht. Alle Texte sind deutsch.
 ## Bezeichner
 - Ressourcen `RES = ['holz','lehm','wolle','getreide','erz']`. Gold ist keine Karte.
 - Gelände: `wald`(Holz) `huegel`(Lehm) `weide`(Wolle) `acker`(Getreide) `gebirge`(Erz) `wueste` `gold` `meer`.
-- Entwicklungskarten: `ritter`, `siegpunkt`, `strassenbau`, `erfindung`, `monopol`, `stadtmauer` (Hausregel, standardmäßig nicht im Stapel; bleibt wie `siegpunkt` verdeckt und ist nie `playable`).
+- Entwicklungskarten: `ritter`, `siegpunkt`, `strassenbau`, `erfindung`, `monopol`, `stadtmauer` (Hausregel, standardmäßig nicht im Stapel; bleibt wie `siegpunkt` verdeckt und ist nie `playable`),
+  `bergbau`, `bewaesserung`, `alchemie` (Hausregeln, standardmäßig nicht im Stapel; Alchemie im Auto-Ablauf nie im Stapel).
+  Steht `ritter` auf `'standard'`, kommt je Hausregel-Karte im Stapel ein Ritter hinzu.
 - Farben: `rot`, `blau`, `orange`, `weiss`, `gruen`, `violett`. Spieler-ID `pid` = Index 0..5 in `players`.
 - Schlüssel: Hex `"q,r"`, Kante `"h|h"`, Ecke `"h|h|h"` — siehe `shared/geom.js` (Pixelposition/Nachbarn: dort).
   Der Client berechnet daraus Positionen selbst (`Geom.hexCenter/vertPos/edgePos`). Axial, pointy-top.
@@ -75,7 +77,10 @@ Gold-Wahl (`step:'gold'`) und Abwerfen (`step:'discard'`) gelten für alle Betro
 Lobby: `start` (nur Host, ≥ 2 Spieler), `new_game` (Host, nach Spielende → zurück in die Lobby).
 Aufbau: `place_settlement {v}`, `place_road {e}`, `place_ship {e}`.
 Zug: `roll`, `build_settlement {v}`, `build_city {v}`, `build_road {e}`, `build_ship {e}`, `move_ship {from, to}`,
-`buy_dev`, `play_knight`, `play_roadbuilding`, `play_yop {a,b}`, `play_monopoly {res}`, `end_turn`.
+`buy_dev`, `play_knight`, `play_roadbuilding`, `play_yop {a,b}`, `play_monopoly {res}`, `play_mining`, `play_irrigation`,
+`play_alchemy {a,b}` (Würfelaugen 1..6, nur vor dem Wurf, ersetzt `roll`), `end_turn`.
+Bergbau/Bewässerung: je Gebirgs- bzw. Ackerfeld mit eigener Siedlung oder Stadt 2 Erz bzw. Getreide (höchstens der
+Bank-Vorrat); `playable` nur mit mindestens einem solchen Feld.
 `build_road`/`build_ship` im Schritt `road_building` sind kostenlos; `skip_roadbuilding` beendet das vorzeitig.
 Handel: `bank_trade {give:res, get:res}` (Kurs = `rates[give]`), `trade_offer {give:{}, want:{}}`,
 `trade_respond {accept:true}|{accept:false}|{counter:{give:{},want:{}}}`, `trade_confirm {with:pid}`
@@ -137,8 +142,8 @@ settings: {                   // gilt in Lobby und im Spiel; änderbar durch den
   devReturn: false,                    // Entwicklungskarten mit Zurücklegen ziehen (Stapel nie leer, bank.dev = 999; Verhältnis aus limits.dev)
   limits: {
     road:15, ship:15, settlement:5, city:4,   // Zahl 1..99 oder null = unbegrenzt
-    dev: {ritter:'standard', siegpunkt:'standard', strassenbau:'standard', erfindung:'standard', monopol:'standard', stadtmauer:0},
-      // Entwicklungskarten je Art: 'standard' (Grundspiel 14/5/2/2/2, ab 5 Spielern Erweiterung 20/5/3/3/3; Stadtmauer 0), Zahl 0..99.
+    dev: {ritter:'standard', siegpunkt:'standard', strassenbau:'standard', erfindung:'standard', monopol:'standard', stadtmauer:0, bergbau:0, bewaesserung:0, alchemie:0},
+      // Entwicklungskarten je Art: 'standard' (Grundspiel 14/5/2/2/2, ab 5 Spielern Erweiterung 20/5/3/3/3; Hausregel-Karten 0), Zahl 0..99.
       // Teiländerungen je Art möglich; eine Gesamtzahl 1..99 oder 'standard' (älteres Format) gilt für den ganzen Stapel.
     bank: {holz:null, lehm:null, wolle:null, getreide:null, erz:null},   // Rohstoff-Vorrat der Bank je Sorte: Zahl 1..99 oder null=unbegrenzt
     fogTerrain: {wald:null, huegel:null, weide:null, acker:null, gebirge:null, gold:null, wueste:null, meer:null},  // Vorrat an aufdeckbaren Feldern je Sorte (null = unbegrenzt)

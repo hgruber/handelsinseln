@@ -152,6 +152,12 @@ die vier Kartenwelten und die Detailvergrößerung der Felder liefert `tests/bro
    offenes Schiff versetzt werden. Die Straßenbau-Karte erlaubt Straßen und Schiffe. Ab fünf Spielern gibt es nach jedem Zug eine
    Sonderbauphase: Wer die Rohstoffe sofort hat, baut reihum; alle anderen werden übersprungen. Gehandelt wird dort nicht, auch
    nicht mit der Bank.
+6. **Entwicklungskarten:** Ritter, Straßenbau, Erfindung, Monopol und Siegpunkt wie im Grundspiel. Stadtmauer, Bergbau,
+   Bewässerung und Alchemie sind Hausregeln und standardmäßig aus; in der Lobby lässt sich die Anzahl je Art einstellen.
+
+<p align="center">
+  <img src="docs/screenshots/entwicklungskarten.webp" alt="Alle Entwicklungskarten: Ritter, Straßenbau, Erfindung, Monopol, Siegpunkt sowie die Hausregel-Karten Stadtmauer, Bergbau, Bewässerung und Alchemie" width="700">
+</p>
 
 ## Geräte und Wiederfinden
 
@@ -244,7 +250,8 @@ Stummschalten ist immer möglich (Knopf im Spiel und im Menü, optional Push-to-
 Standard ist die klassische Regel. In der Lobby (Seitenleiste „Regeln“) und im laufenden Spiel („Spiel ändern“) lassen sich unter
 anderem einstellen: Auto-Ablauf (manuell/automatisch), Variante, Räuber manuell/automatisch, Siegpunkte, Handkartenlimit, Bankkurs,
 Spielerhandel, Inselpunkte, Minima für Längster Handelsweg und Stärkste Schutzmacht, Vorräte (Straßen, Schiffe, Siedlungen, Städte,
-Bank, aufdeckbare Felder, Wertechips), Entwicklungskarten je Art sowie die Hausregel Stadtmauer.
+Bank, aufdeckbare Felder, Wertechips), Entwicklungskarten je Art sowie die Hausregel-Karten Stadtmauer, Bergbau, Bewässerung und Alchemie (je Hausregel-Karte
+kommt bei Ritter „Standard“ ein Ritter hinzu).
 
 <details>
 <summary><strong>Wichtige Umgebungsvariablen</strong></summary>

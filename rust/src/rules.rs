@@ -5,7 +5,9 @@ pub const RES: [&str; 5] = ["holz", "lehm", "wolle", "getreide", "erz"];
 pub const TERRAINS: [&str; 8] = ["wald", "huegel", "weide", "acker", "gebirge", "gold", "wueste", "meer"];
 pub const CHIPS: [u32; 10] = [2, 3, 4, 5, 6, 8, 9, 10, 11, 12];
 pub const COLORS: [&str; 6] = ["rot", "blau", "orange", "weiss", "gruen", "violett"];
-pub const DEV: [&str; 6] = ["ritter", "siegpunkt", "strassenbau", "erfindung", "monopol", "stadtmauer"];
+pub const DEV: [&str; 9] = [
+    "ritter", "siegpunkt", "strassenbau", "erfindung", "monopol", "stadtmauer", "bergbau", "bewaesserung", "alchemie",
+];
 
 pub fn terrain_res(t: &str) -> Option<&'static str> {
     match t {
@@ -51,12 +53,16 @@ pub fn dev_de(t: &str) -> &'static str {
         "erfindung" => "Erfindung",
         "monopol" => "Monopol",
         "stadtmauer" => "Stadtmauer",
+        "bergbau" => "Bergbau",
+        "bewaesserung" => "Bewässerung",
+        "alchemie" => "Alchemie",
         _ => "",
     }
 }
 
-/// Standard-Kartenzahl je Art: Grundspiel (2–4) und Erweiterung (5–6). Stadtmauer ist eine Hausregel (aus).
-pub fn dev_std(n: usize) -> &'static [(&'static str, u32); 6] {
+/// Standard-Kartenzahl je Art: Grundspiel (2–4) und Erweiterung (5–6). Stadtmauer, Bergbau, Bewässerung und
+/// Alchemie sind Hausregeln (aus).
+pub fn dev_std(n: usize) -> &'static [(&'static str, u32); 9] {
     if n >= 5 {
         &[
             ("ritter", 20),
@@ -65,6 +71,9 @@ pub fn dev_std(n: usize) -> &'static [(&'static str, u32); 6] {
             ("erfindung", 3),
             ("monopol", 3),
             ("stadtmauer", 0),
+            ("bergbau", 0),
+            ("bewaesserung", 0),
+            ("alchemie", 0),
         ]
     } else {
         &[
@@ -74,6 +83,9 @@ pub fn dev_std(n: usize) -> &'static [(&'static str, u32); 6] {
             ("erfindung", 2),
             ("monopol", 2),
             ("stadtmauer", 0),
+            ("bergbau", 0),
+            ("bewaesserung", 0),
+            ("alchemie", 0),
         ]
     }
 }

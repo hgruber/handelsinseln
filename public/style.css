@@ -316,6 +316,8 @@ body.ctl #btnLog { display: none; }
 .tc .minus { position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%; border: 0; padding: 0; line-height: 1; font-weight: 700; background: rgba(0, 0, 0, .55); color: #fff; opacity: 0; transition: opacity .12s; display: grid; place-items: center; }
 .tc.sel .minus { opacity: .9; } .tc .minus:hover { background: var(--red); }
 .tgrid.big .tc { padding: 10px 4px 8px; } .tgrid.big .tc .cnt { font-size: 26px; min-height: 26px; }
+.tgrid.big.pick.alch { grid-template-columns: repeat(6, 1fr); margin: 6px 0; } .tgrid.alch .pip { font-size: 34px; line-height: 1; }
+.tgrid.big.pick .tc.on { border-color: var(--gold2); box-shadow: 0 0 18px rgba(248, 220, 146, .6); }
 .tgrid.big.pick .tc { padding: 14px 4px; border-style: solid; } .tgrid.big.pick .tc:hover { box-shadow: 0 0 18px rgba(248, 220, 146, .6); border-color: var(--gold2); }
 .presets, .rates { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 10px; font-size: 12px; }
 .chipbtn { border: 1px solid var(--line); background: rgba(255, 255, 255, .06); border-radius: 999px; padding: 3px 11px; font-size: 12.5px; font-weight: 700; } .chipbtn:hover { background: rgba(255, 255, 255, .16); }

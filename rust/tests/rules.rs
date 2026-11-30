@@ -9,7 +9,7 @@ use handelsinseln::game_lobby::SEAT_CLOCK;
 use handelsinseln::geom;
 use handelsinseln::model::*;
 use handelsinseln::rng::Rng;
-use handelsinseln::settings::{self, Settings};
+use handelsinseln::settings::{self, DevLimit, Settings};
 use handelsinseln::table_offer;
 use serde_json::{json, Value};
 
@@ -929,4 +929,68 @@ fn tisch_platzverteilung_erlaubte_plaetze_zwischen_ankern() {
     let order = [0, 1, 2];
     let a = tisch_anker(&[(0, "b"), (2, "t")]);
     assert_eq!(table_offer::allowed_seats(&order, &a, 1), vec!["bl", "l", "tl"]);
+}
+
+#[test]
+fn bergbau_und_bewaesserung_je_feld_zwei_karten() {
+    let mut g = hand_board(3);
+    // Siedlung zwischen Acker (3,0) und Gebirge (4,0), Stadt an einer weiteren Ecke desselben Gebirges
+    g.S.verts.insert(v("3,0", "4,0", "4,-1"), building(0, "s"));
+    g.S.verts.insert(v("4,0", "5,-1", "5,0"), building(0, "c"));
+    hand(&mut g, 0, 0, 0, 0, 0, 0);
+    for (id, kind) in [(1, "bergbau"), (2, "bewaesserung")] {
+        g.pl_mut(0).dev.push(DevCard { id, kind: kind.to_string(), bought: 0 });
+    }
+    g.S.turn_no = 3;
+    g.act(0, &json!({ "type": "play_mining" })).unwrap();
+    assert_eq!(g.pl(0).hand.erz, 2, "ein Gebirgsfeld zählt einmal, egal wie viele Gebäude");
+    expect_act_err(&mut g, 0, json!({ "type": "play_irrigation" }), "Entwicklungskarte");
+    g.S.ts.dev_played = false;
+    g.act(0, &json!({ "type": "play_irrigation" })).unwrap();
+    assert_eq!(g.pl(0).hand.getreide, 2);
+    // Ohne passendes Feld nicht spielbar
+    g.S.ts.dev_played = false;
+    g.pl_mut(1).dev.push(DevCard { id: 3, kind: "bergbau".to_string(), bought: 0 });
+    g.S.turn = 1;
+    expect_act_err(&mut g, 1, json!({ "type": "play_mining" }), "Gebirge");
+}
+
+#[test]
+fn alchemie_bestimmt_den_wurf_vor_dem_wuerfeln() {
+    let mut g = hand_board(3);
+    g.S.verts.insert(v("3,0", "4,0", "4,-1"), building(0, "s")); // Acker 8, Gebirge 9
+    hand(&mut g, 0, 0, 0, 0, 0, 0);
+    g.pl_mut(0).dev.push(DevCard { id: 1, kind: "alchemie".to_string(), bought: 0 });
+    g.S.turn_no = 3;
+    expect_act_err(&mut g, 0, json!({ "type": "play_alchemy", "a": 4, "b": 4 }), "vor dem Würfeln");
+    g.S.ts.rolled = false;
+    expect_act_err(&mut g, 0, json!({ "type": "play_alchemy", "a": 7, "b": 1 }), "1 bis 6");
+    g.S.settings.dice = "auto".to_string();
+    expect_act_err(&mut g, 0, json!({ "type": "play_alchemy", "a": 4, "b": 4 }), "Auto-Ablauf");
+    g.S.settings.dice = "manuell".to_string();
+    g.act(0, &json!({ "type": "play_alchemy", "a": 5, "b": 3 })).unwrap();
+    assert_eq!(g.S.dice, Some((5, 3)));
+    assert!(g.S.ts.rolled);
+    assert_eq!(g.pl(0).hand.getreide, 1);
+    assert!(g.pl(0).dev.is_empty());
+}
+
+#[test]
+fn alchemie_nicht_im_stapel_bei_auto_ablauf() {
+    let mut g = new_game(3, 1);
+    g.S.settings.limits.dev.insert("alchemie".into(), DevLimit::N(4));
+    g.S.settings.limits.dev.insert("bergbau".into(), DevLimit::N(2));
+    g.build_deck(3);
+    assert_eq!(g.S.deck.iter().filter(|k| *k == "alchemie").count(), 4);
+    assert_eq!(g.S.deck.iter().filter(|k| *k == "bergbau").count(), 2);
+    // Ritter auf Standard: 14 + je Hausregel-Karte einer (4 Alchemie + 2 Bergbau)
+    assert_eq!(g.S.deck.iter().filter(|k| *k == "ritter").count(), 20);
+    g.S.settings.dice = "auto".to_string();
+    g.build_deck(3);
+    assert_eq!(g.S.deck.iter().filter(|k| *k == "alchemie").count(), 0);
+    assert_eq!(g.S.deck.iter().filter(|k| *k == "ritter").count(), 16);
+    // Eigene Ritterzahl bleibt unverändert
+    g.S.settings.limits.dev.insert("ritter".into(), DevLimit::N(10));
+    g.build_deck(3);
+    assert_eq!(g.S.deck.iter().filter(|k| *k == "ritter").count(), 10);
 }

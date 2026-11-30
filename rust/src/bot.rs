@@ -176,6 +176,22 @@ pub fn bot_act(
             if full && has_knight && rnd.lock().unwrap().next_f64() < 0.3 {
                 return act(game, json!({"type": "play_knight"}));
             }
+            let has_alch = v
+                .get("me")
+                .and_then(|m| m.get("dev"))
+                .and_then(|d| d.as_array())
+                .map(|a| {
+                    a.iter().any(|x| {
+                        x.get("type").and_then(|z| z.as_str()) == Some("alchemie")
+                            && x.get("playable").and_then(|z| z.as_bool()) == Some(true)
+                    })
+                })
+                .unwrap_or(false);
+            if has_alch {
+                if let Some(a) = game.alchemy_pick(pid) {
+                    return act(game, a);
+                }
+            }
             act(game, json!({"type": "roll"}))
         }
         "robber" => {
@@ -274,6 +290,12 @@ pub fn bot_act(
                         return act(game, json!({"type": "end_turn"}));
                     }
                     return act(game, json!({"type": "play_yop", "a": ok[0], "b": ok[0]}));
+                }
+                if ty == "bergbau" {
+                    return act(game, json!({"type": "play_mining"}));
+                }
+                if ty == "bewaesserung" {
+                    return act(game, json!({"type": "play_irrigation"}));
                 }
                 if ty == "monopol" {
                     if let Some(x) = pick(&RES.iter().map(|x| x.to_string()).collect::<Vec<_>>(), rnd) {

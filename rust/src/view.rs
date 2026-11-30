@@ -415,7 +415,13 @@ impl Game {
                             "type": d.kind,
                             "playable": d.kind != "siegpunkt" && d.kind != "stadtmauer"
                                 && d.bought < S.turn_no && !S.ts.dev_played
-                                && S.phase == "main" && S.sbp.is_none() && Some(p) == Some(S.turn),
+                                && S.phase == "main" && S.sbp.is_none() && Some(p) == Some(S.turn)
+                                && match d.kind.as_str() {
+                                    "alchemie" => !S.ts.rolled && S.settings.dice != "auto",
+                                    "bergbau" => self.fields_at(p, "gebirge") > 0,
+                                    "bewaesserung" => self.fields_at(p, "acker") > 0,
+                                    _ => true,
+                                },
                             "fresh": d.bought >= S.turn_no,
                         })
                     })

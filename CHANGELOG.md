@@ -4,6 +4,9 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
 ## [Unveröffentlicht]
 
+### Hinzugefügt
+- **Neue Entwicklungskarten Bergbau, Bewässerung und Alchemie** (Hausregeln, standardmäßig aus; in der Lobby unter „Entwicklungskarten“ je Art einstellbar). **Bergbau:** Für jedes Gebirgsfeld, an dem du eine Siedlung oder Stadt hast, erhältst du 2 Erz. **Bewässerung:** Für jedes Ackerland mit eigener Siedlung oder Stadt erhältst du 2 Getreide. Beide sind nur mit mindestens einem passenden Feld spielbar; reicht der Bank-Vorrat nicht, gibt es den Rest. **Alchemie:** Vor dem Würfeln bestimmst du das Ergebnis beider Würfel selbst (auch eine 7); im Auto-Ablauf kommt sie nicht in den Stapel. Steht Ritter auf „Standard“, kommt je Hausregel-Karte im Stapel (auch Stadtmauer) ein Ritter hinzu. Bots spielen die neuen Karten ebenfalls.
+
 ### Geändert
 - **Lobby-Menü wie das Spielmenü:** Das Hamburger-Menü der Lobby hat dasselbe Symbol am Knopf, Symbole vor jedem Eintrag, die Brett-Zeile (Karte drehen und Brett zentrieren nebeneinander) und dieselbe Gruppierung wie im Spiel (Ansicht, Hilfe und Spielerpass, Spieltisch). Es ist jetzt fast deckend hinterlegt, sodass der Lobby-Inhalt nicht mehr durchscheint. Die Einträge selbst sind unverändert.
 

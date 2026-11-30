@@ -276,7 +276,7 @@
     dense: true, dice: 'manuell', robber: 'manuell', winPoints: 14, handLimit: 7, bankRate: 4, playerTrade: true,
     islandBonus: 2, islandBonusMax: 2, longestMin: 5, armyMin: 3, goldHome: true, goldStart: false, goldRate: 3, leaver: 'uebernahme', vanishRounds: 5, devReturn: false,
     limits: {
-      road: 15, ship: 15, settlement: 5, city: 4, dev: Object.fromEntries(window.Rules.DEV.map((k) => [k, k === 'stadtmauer' ? 0 : 'standard'])),
+      road: 15, ship: 15, settlement: 5, city: 4, dev: Object.fromEntries(window.Rules.DEV.map((k) => [k, window.Rules.DEV_STD[4][k] === 0 ? 0 : 'standard'])),
       bank: Object.fromEntries(RES.map((r) => [r, null])),
       fogTerrain: Object.fromEntries(TER.map((t) => [t, null])),
       fogChips: Object.fromEntries(CHIPS.map((c) => [c, null])),
@@ -323,9 +323,15 @@
       ] },
       { id: 'karten', title: 'Entwicklungskarten', rows: [{ path: 'devReturn', type: 'seg', label: 'Stapel', tip: 'Wird leer: gezogene Karten sind weg (Original). Mit Zurücklegen: der Stapel wird nie leer, die Zahlen je Art bestimmen das Verhältnis beim Ziehen.', opts: [[false, 'Wird leer'], [true, 'Mit Zurücklegen']] }].concat(window.Rules.DEV.map((k) => {
         const a = window.Rules.DEV_STD[4][k], b = window.Rules.DEV_STD[6][k];
-        return k === 'stadtmauer'
-          ? { path: 'limits.dev.' + k, type: 'num', label: Art.DEV_NAMES[k], icon: Art.dev(k, 22), tip: 'Hausregel (standardmäßig aus): Jede Stadtmauer auf der Hand erlaubt bei einer 7 eine Handkarte mehr. Sie wirkt ab dem Kauf und wird nicht ausgespielt.', min: 0, max: 99 }
-          : { path: 'limits.dev.' + k, type: 'num', label: Art.DEV_NAMES[k], icon: Art.dev(k, 22), tip: `Standard: ${a} Karten${a === b ? '' : ` (ab 5 Spielern ${b}, Erweiterung)`}. 0: Art kommt nicht vor.`, min: 0, max: 99, std: true, stdVal: a, stdHint: a === b ? String(a) : `${a}, ab 5 Spielern ${b}` };
+        const HAUS = {
+          stadtmauer: 'Hausregel (standardmäßig aus): Jede Stadtmauer auf der Hand erlaubt bei einer 7 eine Handkarte mehr. Sie wirkt ab dem Kauf und wird nicht ausgespielt.',
+          bergbau: 'Hausregel (standardmäßig aus): Für jedes Gebirgsfeld mit eigener Siedlung oder Stadt gibt es 2 Erz.',
+          bewaesserung: 'Hausregel (standardmäßig aus): Für jedes Ackerland mit eigener Siedlung oder Stadt gibt es 2 Getreide.',
+          alchemie: 'Hausregel (standardmäßig aus): Vor dem Würfeln bestimmt man das Ergebnis beider Würfel selbst. Im Auto-Ablauf kommt sie nicht in den Stapel.',
+        };
+        return HAUS[k]
+          ? { path: 'limits.dev.' + k, type: 'num', label: Art.DEV_NAMES[k], icon: Art.dev(k, 22), tip: HAUS[k], min: 0, max: 99 }
+          : { path: 'limits.dev.' + k, type: 'num', label: Art.DEV_NAMES[k], icon: Art.dev(k, 22), tip: `Standard: ${a} Karten${a === b ? '' : ` (ab 5 Spielern ${b}, Erweiterung)`}${k === 'ritter' ? ', dazu je Hausregel-Karte im Stapel ein Ritter' : ''}. 0: Art kommt nicht vor.`, min: 0, max: 99, std: true, stdVal: a, stdHint: a === b ? String(a) : `${a}, ab 5 Spielern ${b}` };
       })) },
       { id: 'verlassen', title: 'Verlassen', rows: [
         { path: 'leaver', type: 'seg', label: 'Wenn jemand geht', tip: 'Übernahme: Mitspieler dürfen Teile seiner Infrastruktur übernehmen. Verschwinden: alles wird nach einigen Runden entfernt.', opts: [['uebernahme', 'Übernahme'], ['verschwinden', 'Verschwinden']] },

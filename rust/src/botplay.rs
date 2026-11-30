@@ -699,6 +699,11 @@ pub fn bot_play(
         if want_knight {
             return act(game, pid, &bm, serde_json::json!({"type": "play_knight"}));
         }
+        if dv("alchemie") {
+            if let Some(a) = game.alchemy_pick(pid) {
+                return act(game, pid, &bm, a);
+            }
+        }
         return act(game, pid, &bm, serde_json::json!({"type": "roll"}));
     }
     if step == "robber" {
@@ -811,6 +816,12 @@ pub fn bot_play(
     if !sbp {
         if want_knight {
             return act(game, pid, &bm, serde_json::json!({"type": "play_knight"}));
+        }
+        if dv("bergbau") {
+            return act(game, pid, &bm, serde_json::json!({"type": "play_mining"}));
+        }
+        if dv("bewaesserung") {
+            return act(game, pid, &bm, serde_json::json!({"type": "play_irrigation"}));
         }
         if dv("monopol") && !deficit.is_empty() {
             let need = goal.as_ref().map(|(_, n)| n.clone()).unwrap_or_default();

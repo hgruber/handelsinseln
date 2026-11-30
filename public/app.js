@@ -12,7 +12,11 @@
     erfindung: 'Erfindung: nimm 2 beliebige Rohstoffe aus der Bank.',
     monopol: 'Monopol: alle Mitspieler geben dir ihre Karten einer Sorte.',
     stadtmauer: 'Stadtmauer: bleibt verdeckt, du darfst bei einer 7 eine Handkarte mehr haben.',
+    bergbau: 'Bergbau: je Gebirgsfeld mit eigener Siedlung oder Stadt erhältst du 2 Erz.',
+    bewaesserung: 'Bewässerung: je Ackerland mit eigener Siedlung oder Stadt erhältst du 2 Getreide.',
+    alchemie: 'Alchemie: vor dem Würfeln bestimmst du das Ergebnis beider Würfel selbst.',
   };
+  const DIE_FACES = ['⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
   const NS = 'http://www.w3.org/2000/svg';
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1229,7 +1233,7 @@
       `<tr><td>${Art.pieceIcon('settlement', 'rot', 28)}</td><th>Siedlung <small>(1 Punkt)</small></th><td>${costChips('settlement')}</td></tr>` +
       `<tr><td>${Art.pieceIcon('city', 'rot', 28)}</td><th>Stadt <small>(2 Punkte)</small></th><td>${costChips('city')}</td></tr>` +
       `<tr><td>${Art.dev('ritter', 28)}</td><th>Entwicklungskarte</th><td>${costChips('dev')}</td></tr></table>${row.length ? '' : ''}` +
-      `<h3>Entwicklungskarten</h3><ul><li><b>Ritter</b> – Räuber versetzen &amp; stehlen</li><li><b>Straßenbau</b> – 2 Wege gratis</li><li><b>Erfindung</b> – 2 beliebige Rohstoffe</li><li><b>Monopol</b> – alle Karten einer Sorte einsammeln</li><li><b>Siegpunkt</b> – 1 verdeckter Punkt</li></ul></div>` +
+      `<h3>Entwicklungskarten</h3><ul><li><b>Ritter</b> – Räuber versetzen &amp; stehlen</li><li><b>Straßenbau</b> – 2 Wege gratis</li><li><b>Erfindung</b> – 2 beliebige Rohstoffe</li><li><b>Monopol</b> – alle Karten einer Sorte einsammeln</li><li><b>Siegpunkt</b> – 1 verdeckter Punkt</li>${['bergbau', 'bewaesserung', 'alchemie'].filter((k) => ![0, 'standard', undefined].includes(((setg().limits || {}).dev || {})[k])).map((k) => `<li><b>${Art.DEV_NAMES[k]}</b> – ${DEV_HELP[k].split(': ')[1]}</li>`).join('')}</ul></div>` +
       `<div><h3>Kurzregeln</h3><ul>` +
       `<li><b>Handel:</b> ${setg().playerTrade === false ? 'In dieser Partie nur mit der Bank' : 'Angebot an alle im eigenen Zug (nach dem Würfeln) oder als Mitspieler jederzeit an den Spielenden; Banktausch nur im eigenen Zug, Kurs'} <b>${setg().bankRate || 4}:1</b>. Mit Hafen <b>3:1</b>, mit Spezialhafen <b>2:1</b> für die passende Sorte.</li>` +
       `<li><b>Häfen:</b> Eine eigene Siedlung/Stadt an der Hafenkante schaltet den Kurs frei.</li>` +
@@ -1284,6 +1288,13 @@
         return `<h2>Erfindung</h2><p class="lead">Nimm <b>2</b> beliebige Rohstoffe aus der Bank.</p>` + mgrid('y', st.draft, null) +
           `<p class="cnt-line ${left === 0 ? 'ok' : ''}">${left > 0 ? `Noch <b>${left}</b> wählen` : 'Bereit'}</p>` +
           `<div class="mact"><button class="btn ghostb" data-m="close">Abbrechen</button><button class="btn gold${left === 0 ? '' : ' dis'}" data-m="yop" ${left === 0 ? '' : 'aria-disabled="true"'}>Karte spielen</button></div>`;
+      }
+      case 'alchemie': {
+        const [a, b] = st.alch || [0, 0];
+        const row = (i, cur) => `<div class="tgrid big pick alch">${DIE_FACES.map((p, j) => `<button type="button" class="tc pickc${cur === j + 1 ? ' on' : ''}" data-m="alchd" data-i="${i}" data-n="${j + 1}" aria-pressed="${cur === j + 1}"><span class="pip">${p}</span><span class="tn">${j + 1}</span></button>`).join('')}</div>`;
+        return `<h2>Alchemie</h2><p class="lead">Bestimme das Ergebnis der beiden Würfel selbst.</p><p class="lead">1. Würfel</p>` + row(0, a) + '<p class="lead">2. Würfel</p>' + row(1, b) +
+          `<p class="cnt-line ${a && b ? 'ok' : ''}">${a && b ? `Ergebnis: <b>${a + b}</b>` : 'Wähle beide Würfel'}</p>` +
+          `<div class="mact"><button class="btn ghostb" data-m="close">Abbrechen</button><button class="btn gold${a && b ? '' : ' dis'}" data-m="alch" ${a && b ? '' : 'aria-disabled="true"'}>Karte spielen</button></div>`;
       }
       case 'monopol':
         return `<h2>Monopol</h2><p class="lead">Welche Rohstoffsorte sollen dir <b>alle</b> Mitspieler geben?</p><div class="tgrid big pick">${RES.map((r) => `<button type="button" class="tc pickc" data-m="mono" data-res="${r}" style="--rc:${Art.RES_COLORS[r]}">${Art.res(r, 48)}<span class="tn">${RN[r]}</span></button>`).join('')}</div>` +
@@ -1348,6 +1359,8 @@
     else if (m === 'discard') j = await act('discard', { cards: st.draft });
     else if (m === 'gold') j = await act('gold_pick', { cards: st.draft });
     else if (m === 'yop') { const picks = RES.flatMap((r) => Array(st.draft[r] || 0).fill(r)); j = await act('play_yop', { a: picks[0], b: picks[1] }); if (j && !j.error) { st.modal = null; renderModal(V()); } }
+    else if (m === 'alchd') { st.alch = st.alch || [0, 0]; st.alch[Number(mm.dataset.i)] = Number(mm.dataset.n); renderModal(v); }
+    else if (m === 'alch') { j = await act('play_alchemy', { a: st.alch[0], b: st.alch[1] }); if (j && !j.error) { st.modal = null; renderModal(V()); } }
     else if (m === 'mono') { j = await act('play_monopoly', { res: mm.dataset.res }); if (j && !j.error) { st.modal = null; renderModal(V()); } }
     else if (m === 'steal') j = await act('steal', { target: Number(mm.dataset.pid) });
     else if (m === 'devplay') {
@@ -1356,9 +1369,12 @@
       else if (t === 'strassenbau') j = await act('play_roadbuilding');
       else if (t === 'erfindung') { st.modal = 'yop'; st.draftKey = ''; }
       else if (t === 'monopol') st.modal = 'monopol';
+      else if (t === 'alchemie') { st.modal = 'alchemie'; st.alch = [0, 0]; }
+      else if (t === 'bergbau') j = await act('play_mining');
+      else if (t === 'bewaesserung') j = await act('play_irrigation');
       else return;
       if (j && j.error) { renderModal(V()); return; }
-      if (t === 'ritter' || t === 'strassenbau') st.modal = null;
+      if (t === 'ritter' || t === 'strassenbau' || t === 'bergbau' || t === 'bewaesserung') st.modal = null;
       renderModal(V());
     }
     else if (m === 'newgame') j = await act('new_game');
@@ -1404,6 +1420,9 @@
         else if (t === 'strassenbau') await act('play_roadbuilding');
         else if (t === 'erfindung') { st.modal = 'yop'; st.draftKey = ''; renderModal(v); }
         else if (t === 'monopol') { st.modal = 'monopol'; renderModal(v); }
+        else if (t === 'alchemie') { st.modal = 'alchemie'; st.alch = [0, 0]; renderModal(v); }
+        else if (t === 'bergbau') await act('play_mining');
+        else if (t === 'bewaesserung') await act('play_irrigation');
         break;
       }
     }

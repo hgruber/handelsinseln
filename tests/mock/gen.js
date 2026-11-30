@@ -110,8 +110,8 @@ const out = {};
 // Einstellungen (Standardwerte laut PROTOKOLL.md, v2)
 const RESN = ['holz', 'lehm', 'wolle', 'getreide', 'erz'];
 const nul = (keys) => Object.fromEntries(keys.map((k) => [k, null]));
-const DEVN = ['ritter', 'siegpunkt', 'strassenbau', 'erfindung', 'monopol', 'stadtmauer'];
-const devStd = (over) => Object.assign(Object.fromEntries(DEVN.map((k) => [k, k === 'stadtmauer' ? 0 : 'standard'])), over || {});
+const DEVN = ['ritter', 'siegpunkt', 'strassenbau', 'erfindung', 'monopol', 'stadtmauer', 'bergbau', 'bewaesserung', 'alchemie'];
+const devStd = (over) => Object.assign(Object.fromEntries(DEVN.map((k) => [k, ['stadtmauer', 'bergbau', 'bewaesserung', 'alchemie'].includes(k) ? 0 : 'standard'])), over || {});
 const defSettings = (over) => Object.assign({
   variant: 'klassisch', plannedPlayers: 4, dice: 'manuell', robber: 'manuell', winPoints: 14, handLimit: 7, bankRate: 4, playerTrade: true,
   islandBonus: 2, islandBonusMax: 2, longestMin: 5, armyMin: 3, leaver: 'uebernahme', vanishRounds: 5, devReturn: false,

@@ -221,6 +221,35 @@ impl Game {
         if kind == "monopol" && !RES.contains(&res_arg) {
             return Err(GameError("Wähle einen Rohstoff.".into()));
         }
+        let field = match kind {
+            "bergbau" => Some(("gebirge", "erz")),
+            "bewaesserung" => Some(("acker", "getreide")),
+            _ => None,
+        };
+        let mut fields = 0u32;
+        if let Some((t, _)) = field {
+            fields = self.fields_at(pid, t);
+            if fields == 0 {
+                return Err(GameError(format!(
+                    "Du hast keine Siedlung oder Stadt an einem Feld „{}“.",
+                    rules::terrain_de(t)
+                )));
+            }
+        }
+        let mut alch = (0u32, 0u32);
+        if kind == "alchemie" {
+            if self.S.ts.rolled {
+                return Err(GameError("Alchemie spielst du vor dem Würfeln.".into()));
+            }
+            if self.S.settings.dice == "auto" {
+                return Err(GameError("Im Auto-Ablauf würfelt der Server – Alchemie ist nicht spielbar.".into()));
+            }
+            let d = |k: &str| a.get(k).and_then(|v| v.as_u64()).filter(|x| (1..=6).contains(x)).map(|x| x as u32);
+            alch = match (d("a"), d("b")) {
+                (Some(x), Some(y)) => (x, y),
+                _ => return Err(GameError("Wähle für beide Würfel eine Zahl von 1 bis 6.".into())),
+            };
+        }
         self.pl_mut(pid).dev.remove(pos);
         self.S.ts.dev_played = true;
         self.S.trade = None;
@@ -297,8 +326,71 @@ impl Game {
                 "steal",
                 Some(pid),
             );
+        } else if let Some((_, r)) = field {
+            let want = 2 * fields;
+            let n = self.stock(r).map(|st| st.min(want)).unwrap_or(want);
+            if n > 0 {
+                let mut cards = IndexMap::new();
+                cards.insert(r.to_string(), n);
+                self.give(pid, &cards);
+                self.fx("bank", &format!("p:{}", pid), &cards, true, "dev");
+            }
+            self.log(
+                format!(
+                    "{} spielt {} und erhält {}× {} ({} {}){}.",
+                    pname,
+                    rules::dev_de(kind),
+                    n,
+                    rules::res_de(r),
+                    fields,
+                    if fields == 1 { "Feld" } else { "Felder" },
+                    if n < want { " – mehr hat die Bank nicht" } else { "" }
+                ),
+                "info",
+                Some(pid),
+            );
+        } else if kind == "alchemie" {
+            self.roll_with(pid, Some(alch))?;
         }
         Ok(())
+    }
+
+    /// Anzahl der Felder des Geländes `t`, an denen `pid` eine Siedlung oder Stadt hat (Bergbau, Bewässerung).
+    pub fn fields_at(&self, pid: usize, t: &str) -> u32 {
+        self.S
+            .hexes
+            .iter()
+            .filter(|(k, h)| {
+                h.t == t && geom::hex_corners(k).iter().any(|v| self.S.verts.get(v).map(|b| b.p) == Some(pid))
+            })
+            .count() as u32
+    }
+
+    /// Bot-Wahl für Alchemie: die Summe (ohne 7) mit dem höchsten eigenen Ertrag; None, wenn nichts bringt.
+    pub fn alchemy_pick(&self, pid: usize) -> Option<Value> {
+        let (n, y) = (2..=12u32).filter(|n| *n != 7).map(|n| (n, self.roll_yield(pid, n))).max_by_key(|(_, y)| *y)?;
+        if y == 0 {
+            return None;
+        }
+        let a = (n - 1).min(6);
+        Some(serde_json::json!({"type": "play_alchemy", "a": a, "b": n - a}))
+    }
+
+    /// Eigener Ertrag bei Würfelsumme `n` (öffentliche Information; für Bots bei Alchemie).
+    pub fn roll_yield(&self, pid: usize, n: u32) -> u32 {
+        self.S
+            .hexes
+            .iter()
+            .filter(|(k, h)| h.n == Some(n) && self.S.robber.as_deref() != Some(k.as_str()))
+            .map(|(k, _)| {
+                geom::hex_corners(k)
+                    .iter()
+                    .filter_map(|v| self.S.verts.get(v))
+                    .filter(|b| b.p == pid)
+                    .map(|b| if b.k == "c" { 2 } else { 1 })
+                    .sum::<u32>()
+            })
+            .sum()
     }
 
     pub fn move_robber(&mut self, pid: usize, hex: &str) -> Result<(), GameError> {

@@ -524,6 +524,9 @@ impl Game {
             "play_roadbuilding" => self.play_dev(pid, "strassenbau", a),
             "play_yop" => self.play_dev(pid, "erfindung", a),
             "play_monopoly" => self.play_dev(pid, "monopol", a),
+            "play_mining" => self.play_dev(pid, "bergbau", a),
+            "play_irrigation" => self.play_dev(pid, "bewaesserung", a),
+            "play_alchemy" => self.play_dev(pid, "alchemie", a),
             "bank_trade" => {
                 self.need_rolled()?;
                 self.bank_trade(pid, a)
@@ -545,18 +548,30 @@ impl Game {
     }
 
     pub fn roll(&mut self, pid: usize) -> Result<(), GameError> {
+        self.roll_with(pid, None)
+    }
+
+    /// Wurf mit zufälligen oder (Alchemie) vorgegebenen Würfeln.
+    pub fn roll_with(&mut self, pid: usize, fixed: Option<(u32, u32)>) -> Result<(), GameError> {
         if self.S.ts.rolled {
             return Err(GameError("Du hast schon gewürfelt.".into()));
         }
-        let a = 1 + self.rbelow(6) as u32;
-        let b = 1 + self.rbelow(6) as u32;
+        let (a, b) = match fixed {
+            Some(d) => d,
+            None => (1 + self.rbelow(6) as u32, 1 + self.rbelow(6) as u32),
+        };
         let n = a + b;
         self.S.dice = Some((a, b));
         self.S.dice_seq += 1;
         self.S.ts.rolled = true;
         self.S.trade = None;
         let name = self.name(pid);
-        self.log(format!("{} würfelt {} ({}+{}).", name, n, a, b), "roll", Some(pid));
+        let text = if fixed.is_some() {
+            format!("{} bestimmt mit Alchemie den Wurf: {} ({}+{}).", name, n, a, b)
+        } else {
+            format!("{} würfelt {} ({}+{}).", name, n, a, b)
+        };
+        self.log(text, "roll", Some(pid));
         if let Some(st) = self.S.stats.as_mut() {
             *st.rolls.entry(n).or_insert(0) += 1;
         }

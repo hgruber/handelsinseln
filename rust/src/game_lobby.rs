@@ -599,6 +599,7 @@ impl Game {
     pub fn build_deck(&mut self, n: usize) {
         let lim = self.S.settings.limits.dev.clone();
         self.S.deck.clear();
+        let mut counts: Vec<(&str, u32)> = Vec::new();
         for k in DEV {
             let c = match lim.get(k) {
                 Some(DevLimit::Standard) => rules::dev_std(n)
@@ -609,6 +610,22 @@ impl Game {
                 Some(DevLimit::N(x)) => *x,
                 None => 0,
             };
+            // Alchemie wirkt nur vor dem Wurf; im Auto-Ablauf würfelt der Server sofort.
+            let c = if k == "alchemie" && self.S.settings.dice == "auto" { 0 } else { c };
+            counts.push((k, c));
+        }
+        // Ritter auf Standard: je Hausregel-Karte im Stapel ein Ritter mehr.
+        if matches!(lim.get("ritter"), Some(DevLimit::Standard)) {
+            let extra: u32 = counts
+                .iter()
+                .filter(|(k, _)| crate::settings::HAUSREGEL_DEV.contains(k))
+                .map(|(_, c)| *c)
+                .sum();
+            if let Some(r) = counts.iter_mut().find(|(k, _)| *k == "ritter") {
+                r.1 += extra;
+            }
+        }
+        for (k, c) in counts {
             for _ in 0..c {
                 self.S.deck.push(k.to_string());
             }
