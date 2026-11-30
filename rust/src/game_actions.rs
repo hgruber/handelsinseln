@@ -489,7 +489,7 @@ impl Game {
         }
         match t {
             "roll" => {
-                if self.S.settings.dice == "auto" {
+                if self.S.settings.dice == "auto" && !self.alchemy_waits(pid) {
                     return Err(GameError("In diesem Spiel würfelt der Server automatisch.".into()));
                 }
                 self.roll(pid)

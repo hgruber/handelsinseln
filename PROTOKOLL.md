@@ -22,7 +22,8 @@ Bei jedem Fehlerfall ändert sich der Zustand nicht. Alle Texte sind deutsch.
 - Ressourcen `RES = ['holz','lehm','wolle','getreide','erz']`. Gold ist keine Karte.
 - Gelände: `wald`(Holz) `huegel`(Lehm) `weide`(Wolle) `acker`(Getreide) `gebirge`(Erz) `wueste` `gold` `meer`.
 - Entwicklungskarten: `ritter`, `siegpunkt`, `strassenbau`, `erfindung`, `monopol`, `stadtmauer` (Hausregel, standardmäßig nicht im Stapel; bleibt wie `siegpunkt` verdeckt und ist nie `playable`),
-  `bergbau`, `bewaesserung`, `alchemie` (Hausregeln, standardmäßig nicht im Stapel; Alchemie im Auto-Ablauf nie im Stapel).
+  `bergbau`, `bewaesserung`, `alchemie` (Hausregeln, standardmäßig nicht im Stapel). Im Auto-Ablauf würfelt der Server nicht, solange der Spieler am Zug
+  eine spielbare Alchemie hat; dann ist `roll` erlaubt.
   Steht `ritter` auf `'standard'`, kommt je Hausregel-Karte im Stapel ein Ritter hinzu.
 - Farben: `rot`, `blau`, `orange`, `weiss`, `gruen`, `violett`. Spieler-ID `pid` = Index 0..5 in `players`.
 - Schlüssel: Hex `"q,r"`, Kante `"h|h"`, Ecke `"h|h|h"` — siehe `shared/geom.js` (Pixelposition/Nachbarn: dort).

@@ -327,7 +327,7 @@
           stadtmauer: 'Hausregel (standardmäßig aus): Jede Stadtmauer auf der Hand erlaubt bei einer 7 eine Handkarte mehr. Sie wirkt ab dem Kauf und wird nicht ausgespielt.',
           bergbau: 'Hausregel (standardmäßig aus): Für jedes Gebirgsfeld mit eigener Siedlung oder Stadt gibt es 2 Erz.',
           bewaesserung: 'Hausregel (standardmäßig aus): Für jedes Ackerland mit eigener Siedlung oder Stadt gibt es 2 Getreide.',
-          alchemie: 'Hausregel (standardmäßig aus): Vor dem Würfeln bestimmt man das Ergebnis beider Würfel selbst. Im Auto-Ablauf kommt sie nicht in den Stapel.',
+          alchemie: 'Hausregel (standardmäßig aus): Vor dem Würfeln bestimmt man das Ergebnis beider Würfel selbst. Im Auto-Ablauf wartet der Wurf, solange der Spieler am Zug eine spielbare Alchemie hat.',
         };
         return HAUS[k]
           ? { path: 'limits.dev.' + k, type: 'num', label: Art.DEV_NAMES[k], icon: Art.dev(k, 22), tip: HAUS[k], min: 0, max: 99 }

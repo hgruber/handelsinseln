@@ -610,8 +610,6 @@ impl Game {
                 Some(DevLimit::N(x)) => *x,
                 None => 0,
             };
-            // Alchemie wirkt nur vor dem Wurf; im Auto-Ablauf würfelt der Server sofort.
-            let c = if k == "alchemie" && self.S.settings.dice == "auto" { 0 } else { c };
             counts.push((k, c));
         }
         // Ritter auf Standard: je Hausregel-Karte im Stapel ein Ritter mehr.

@@ -965,9 +965,6 @@ fn alchemie_bestimmt_den_wurf_vor_dem_wuerfeln() {
     expect_act_err(&mut g, 0, json!({ "type": "play_alchemy", "a": 4, "b": 4 }), "vor dem Würfeln");
     g.S.ts.rolled = false;
     expect_act_err(&mut g, 0, json!({ "type": "play_alchemy", "a": 7, "b": 1 }), "1 bis 6");
-    g.S.settings.dice = "auto".to_string();
-    expect_act_err(&mut g, 0, json!({ "type": "play_alchemy", "a": 4, "b": 4 }), "Auto-Ablauf");
-    g.S.settings.dice = "manuell".to_string();
     g.act(0, &json!({ "type": "play_alchemy", "a": 5, "b": 3 })).unwrap();
     assert_eq!(g.S.dice, Some((5, 3)));
     assert!(g.S.ts.rolled);
@@ -976,7 +973,7 @@ fn alchemie_bestimmt_den_wurf_vor_dem_wuerfeln() {
 }
 
 #[test]
-fn alchemie_nicht_im_stapel_bei_auto_ablauf() {
+fn hausregel_karten_im_stapel_und_zusatz_ritter() {
     let mut g = new_game(3, 1);
     g.S.settings.limits.dev.insert("alchemie".into(), DevLimit::N(4));
     g.S.settings.limits.dev.insert("bergbau".into(), DevLimit::N(2));
@@ -985,12 +982,27 @@ fn alchemie_nicht_im_stapel_bei_auto_ablauf() {
     assert_eq!(g.S.deck.iter().filter(|k| *k == "bergbau").count(), 2);
     // Ritter auf Standard: 14 + je Hausregel-Karte einer (4 Alchemie + 2 Bergbau)
     assert_eq!(g.S.deck.iter().filter(|k| *k == "ritter").count(), 20);
-    g.S.settings.dice = "auto".to_string();
-    g.build_deck(3);
-    assert_eq!(g.S.deck.iter().filter(|k| *k == "alchemie").count(), 0);
-    assert_eq!(g.S.deck.iter().filter(|k| *k == "ritter").count(), 16);
     // Eigene Ritterzahl bleibt unverändert
     g.S.settings.limits.dev.insert("ritter".into(), DevLimit::N(10));
     g.build_deck(3);
     assert_eq!(g.S.deck.iter().filter(|k| *k == "ritter").count(), 10);
+}
+
+#[test]
+fn auto_ablauf_wartet_bei_spielbarer_alchemie() {
+    let mut g = hand_board(3);
+    g.S.settings.dice = "auto".to_string();
+    g.S.turn_no = 3;
+    g.S.ts.rolled = false;
+    g.pl_mut(0).dev.push(DevCard { id: 1, kind: "alchemie".to_string(), bought: 0 });
+    g.settle();
+    assert!(!g.S.ts.rolled, "mit spielbarer Alchemie wartet der Auto-Wurf");
+    g.act(0, &json!({ "type": "roll" })).unwrap();
+    assert!(g.S.ts.rolled, "selbst würfeln ist dann erlaubt");
+    // Frisch gekaufte Alchemie hält nicht an; danach würfelt der Server wieder selbst
+    g.S.ts.rolled = false;
+    g.pl_mut(0).dev[0].bought = 3;
+    expect_act_err(&mut g, 0, json!({ "type": "roll" }), "automatisch");
+    g.settle();
+    assert!(g.S.ts.rolled);
 }

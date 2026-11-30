@@ -1174,7 +1174,7 @@
   function renderPrimary(v) {
     const you = isMe(); let html = '';
     if (v.phase === 'ended') html = '';
-    else if (you && v.step === 'roll') html = autoFlow() ? '<div class="waitbox autodice" title="Der Server würfelt am Zugbeginn automatisch.">Würfelt automatisch …</div>' : '<button class="btn gold huge pulsing" data-a="roll">Würfeln</button>';
+    else if (you && v.step === 'roll') html = autoFlow() && !(v.me.dev || []).some((d) => d.type === 'alchemie' && d.playable) ? '<div class="waitbox autodice" title="Der Server würfelt am Zugbeginn automatisch.">Würfelt automatisch …</div>' : '<button class="btn gold huge pulsing" data-a="roll">Würfeln</button>';
     else if (you && v.step === 'setup_order') html = '<button class="btn gold huge pulsing" data-a="roll">Würfeln</button>';
     else if (you && v.step === 'main') html = '<button class="btn gold big" data-a="end">Zug beenden</button>';
     else if (you && v.step === 'sbp') html = '<button class="btn gold big" data-a="sbp_done">Fertig</button>';

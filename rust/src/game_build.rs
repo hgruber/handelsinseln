@@ -241,9 +241,6 @@ impl Game {
             if self.S.ts.rolled {
                 return Err(GameError("Alchemie spielst du vor dem Würfeln.".into()));
             }
-            if self.S.settings.dice == "auto" {
-                return Err(GameError("Im Auto-Ablauf würfelt der Server – Alchemie ist nicht spielbar.".into()));
-            }
             let d = |k: &str| a.get(k).and_then(|v| v.as_u64()).filter(|x| (1..=6).contains(x)).map(|x| x as u32);
             alch = match (d("a"), d("b")) {
                 (Some(x), Some(y)) => (x, y),
@@ -364,6 +361,14 @@ impl Game {
                 h.t == t && geom::hex_corners(k).iter().any(|v| self.S.verts.get(v).map(|b| b.p) == Some(pid))
             })
             .count() as u32
+    }
+
+    /// Auto-Ablauf hält vor dem Wurf an, solange der Spieler am Zug eine spielbare Alchemie hat.
+    pub fn alchemy_waits(&self, pid: usize) -> bool {
+        self.S.phase == "main"
+            && !self.S.ts.rolled
+            && !self.S.ts.dev_played
+            && self.pl(pid).dev.iter().any(|d| d.kind == "alchemie" && d.bought < self.S.turn_no)
     }
 
     /// Bot-Wahl für Alchemie: die Summe (ohne 7) mit dem höchsten eigenen Ertrag; None, wenn nichts bringt.
@@ -622,7 +627,7 @@ impl Game {
             }
             let rolled = self.S.ts.rolled;
             let sub = self.S.ts.sub.clone();
-            if !rolled && sub.is_none() && (self.S.settings.dice == "auto" || pl_auto) {
+            if !rolled && sub.is_none() && (pl_auto || (self.S.settings.dice == "auto" && !self.alchemy_waits(pid))) {
                 let _ = self.roll(pid);
                 self.S.v += 1;
                 continue;
