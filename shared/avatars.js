@@ -17,9 +17,9 @@
   ];
   // Bots: feste Avatare, Namen und Spielstil; Menschen können sie nicht wählen
   const BOTS = {
-    baumeister: { avatar: 'biber', name: 'Bruno Biber', desc: 'Würfelt in jeder Partie einen neuen Spielstil – mal Straßen und Siedlungen, mal Häfen und Handel, mal Entwicklungskarten und Ritter.' },
-    haendler: { avatar: 'papagei', name: 'Polly Profit', desc: 'Würfelt in jeder Partie einen neuen Spielstil – mal Straßen und Siedlungen, mal Häfen und Handel, mal Entwicklungskarten und Ritter.' },
-    ritter: { avatar: 'ente', name: 'Sir Quakalot', desc: 'Würfelt in jeder Partie einen neuen Spielstil – mal Straßen und Siedlungen, mal Häfen und Handel, mal Entwicklungskarten und Ritter.' },
+    baumeister: { avatar: 'biber', name: 'Bruno Biber', desc: 'Richtet seine Strategie nach der Lage aus – je nach Erträgen, Häfen und freien Bauplätzen mal Ausbau, mal Handel, mal Städte und Entwicklungskarten.' },
+    haendler: { avatar: 'papagei', name: 'Polly Profit', desc: 'Richtet seine Strategie nach der Lage aus – je nach Erträgen, Häfen und freien Bauplätzen mal Ausbau, mal Handel, mal Städte und Entwicklungskarten.' },
+    ritter: { avatar: 'ente', name: 'Sir Quakalot', desc: 'Richtet seine Strategie nach der Lage aus – je nach Erträgen, Häfen und freien Bauplätzen mal Ausbau, mal Handel, mal Städte und Entwicklungskarten.' },
   };
   // Spielstärken der Bots (wie BOT_LEVELS in rust/src/game_lobby.rs)
   const BOT_LEVELS = [['leicht', 'Leicht'], ['mittel', 'Mittel'], ['stark', 'Stark']];

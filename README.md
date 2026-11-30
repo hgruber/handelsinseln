@@ -42,7 +42,8 @@ Siegpunktzahl erreicht (standardmäßig 14), gewinnt.
   liefern Rohstoffe nach freier Wahl.
 - **Handel mit Charakter:** Bankkurse, 3:1- und 2:1-Häfen, Angebote an alle, Gegenangebote und Bestätigung – alles in der Oberfläche.
 - **Bots, Auto-Modus, Übernahme:** Bruno Biber, Polly Profit und Sir Quakalot spielen leicht, mittel oder stark (in der Lobby je
-  Bot wählbar) und würfeln in jeder Partie einen neuen Spielstil, damit sie nicht berechenbar werden. Wer kurz weg ist,
+  Bot wählbar) und richten ihre Strategie nach der Lage aus – Erträge, Häfen, freie Bauplätze – mit etwas Zufall, damit sie
+  nicht berechenbar werden. Wer kurz weg ist,
   wird automatisch vertreten; wer das Spiel verlässt, dessen Infrastruktur kann übernommen werden oder verschwindet.
 - **Mehr als ein Spielbrett:** digitaler Spieltisch, Zuschaueransicht, Gerätekopplung an ein Handy, Sprachchat, Statistik nach
   Spielende und eine installierbare App (PWA) für Android und iPhone.

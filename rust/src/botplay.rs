@@ -66,6 +66,10 @@ fn persona_mix(w: &[f64; 3]) -> Persona {
     }
 }
 
+/// Zufallsanteil am Stil: im Aufbau (noch keine Erträge) und danach, wenn die Lage entscheidet.
+const SETUP_ZUFALL: f64 = 0.5;
+const LAGE_ZUFALL: f64 = 0.3;
+
 /// Zufällige Mischung (gleichverteilt auf dem Simplex).
 fn draw_style(rnd: &Arc<Mutex<Rng>>) -> [f64; 3] {
     let mut e = [0.0; 3];
@@ -227,7 +231,6 @@ pub fn bot_play(
             s
         }
     };
-    let p = persona_mix(&style);
     let v = game.view(Some(pid));
     let win = num(&v, "winPoints");
     let turn_no = game.S.turn_no;
@@ -270,6 +273,47 @@ pub fn bot_play(
             harbor_at.insert(x, h.kind.clone());
         }
     }
+    // Spielstil aus der Lage: Im Aufbau neutral mit dem gewürfelten Anteil, danach aus den eigenen
+    // Erträgen, Häfen und Ausbaumöglichkeiten. Ein Zufallsanteil je Partie bleibt, damit zwei Bots
+    // in gleicher Lage nicht gleich spielen. Reihenfolge wie STILE: Baumeister, Händler, Ritter.
+    let pr = |r: &str| prod.get(r).copied().unwrap_or(0.0);
+    let p = if game.S.phase == "setup" || mine_v.is_empty() {
+        let a = SETUP_ZUFALL;
+        persona_mix(&[(1.0 - a) / 3.0 + a * style[0], (1.0 - a) / 3.0 + a * style[1], (1.0 - a) / 3.0 + a * style[2]])
+    } else {
+        let left = game.left(pid);
+        let legal_v = obj(&v, "legal");
+        let room = if left.settlement <= 0 {
+            0.0
+        } else if !sarr(legal_v, "settlement").is_empty() {
+            4.0
+        } else if !sarr(legal_v, "road").is_empty() || !sarr(legal_v, "ship").is_empty() {
+            2.0
+        } else {
+            0.0
+        };
+        let bau = pr("holz") + pr("lehm") + room;
+        let ritter = pr("erz") + pr("getreide") + 0.5 * pr("wolle");
+        let mut port = 0.0;
+        for k in &mine_v {
+            match harbor_at.get(k).map(|s| s.as_str()) {
+                Some("any") => port += 3.0,
+                Some(r) => port += 0.6 * pr(r),
+                None => {}
+            }
+        }
+        let mean = RES.iter().map(|r| pr(r)).sum::<f64>() / RES.len() as f64;
+        let top = RES.iter().map(|r| pr(r)).fold(0.0, f64::max);
+        let handel = port + 0.5 * (top - mean);
+        let situ = [bau.max(0.5), handel.max(0.5), ritter.max(0.5)];
+        let sum: f64 = situ.iter().sum();
+        let a = LAGE_ZUFALL;
+        persona_mix(&[
+            (1.0 - a) * situ[0] / sum + a * style[0],
+            (1.0 - a) * situ[1] / sum + a * style[1],
+            (1.0 - a) * situ[2] / sum + a * style[2],
+        ])
+    };
     let hand = v.get("me").and_then(|m| m.get("hand")).cloned().unwrap_or_else(|| Value::Object(Default::default()));
     let stock = |r: &str| -> f64 {
         v.get("bank")

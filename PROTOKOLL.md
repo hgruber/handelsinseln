@@ -166,7 +166,7 @@ Spieltisch anbieten (Spielleiter, Lobby/Aufbau/Hauptphase, nicht bei `settings.t
 Nur Spielleiter: `set_settings {settings:{…}}` (im Spiel und nach Spielende ohne Spielfeld-Einstellungen `variant`, `plannedPlayers`, `dense`; Siegpunkte nur über dem höchsten Stand) (Teilobjekt, wird tief gemischt und serverseitig geprüft → bei Fehler `{error}`),
 `regen_board` (neue Vorschau mit denselben Einstellungen), `kick {pid}`, `close_seats {closed:true|false}`,
 `add_bot {kind:'baumeister'|'haendler'|'ritter', level?:'leicht'|'mittel'|'stark'}` (nur Lobby, Standard `stark`), `bot_level {pid, level}`
-(auch im laufenden Spiel); `players[].botLevel` steht in der View (nur bei Bots). Der gewürfelte Spielstil (`botStyle`) bleibt im Server.
+(auch im laufenden Spiel); `players[].botLevel` steht in der View (nur bei Bots). Der je Partie gewürfelte Zufallsanteil des Spielstils (`botStyle`) bleibt im Server.
 `rename {name}` (Spielname, höchstens 40 Zeichen, leer stellt den Standardnamen „Spiel N“ wieder her; in der Spieleliste als `name`, in der Sicht als `gameName`).
 Nur Spielleiter, im laufenden Spiel: `end_game` (beendet das Spiel sofort, alle bekommen `stats`).
 Im Spiel: `take_over {kind:'edge'|'vert', key}` (Infrastruktur eines Verlassenen übernehmen, braucht Nachbarschaft zur eigenen Infrastruktur, belegt den „Schiff versetzen“-Zug).
