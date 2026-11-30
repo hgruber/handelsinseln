@@ -586,7 +586,7 @@
     C.setHTML($('lobbyBots'), (tbl ? tableHTML(v) : '') + (host && avail.length ? `<details class="botdrop"${L.botsOpen ? ' open' : ''}><summary><span>Bots hinzufügen</span><small>${avail.length} verfügbar</small></summary><div class="botcards">` + avail.map(([k, b]) => {
       const dis = full || !!v.closed || busy;
       const lv = L.addLvl[k] || 'stark';
-      return `<div class="botcard"><img src="img/av/${b.avatar}.webp" alt="" draggable="false"><div class="bi"><b>${C.esc(b.name)}</b><small>${C.esc(b.desc)}</small>` +
+      return `<div class="botcard" title="${C.esc(b.desc)}"><img src="img/av/${b.avatar}.webp" alt="" draggable="false"><div class="bi"><b>${C.esc(b.name)}</b>` +
         `<span class="lvlseg" role="radiogroup" aria-label="Stärke von ${C.esc(b.name)}">${AVS.BOT_LEVELS.map(([x, l]) => `<button type="button" role="radio" data-addlvl="${k}" data-val="${x}" class="${x === lv ? 'on' : ''}" aria-checked="${x === lv}">${l}</button>`).join('')}</span></div>` +
         `<button type="button" class="btn small gold" data-addbot="${k}" ${dis ? 'disabled' : ''} title="${full ? 'Das Spiel ist voll' : v.closed ? 'Die Plätze sind als besetzt erklärt' : 'Als Mitspieler hinzufügen'}">Hinzufügen</button></div>`;
     }).join('') + '</div></details>' : ''));

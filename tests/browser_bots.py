@@ -84,6 +84,8 @@ try:
         check(not A.locator('#lobbyBots .botcard').first.is_visible(), 'Bot-Karten sind eingeklappt unsichtbar')
         A.click('#lobbyBots .botdrop > summary')
         check(A.locator('#lobbyBots .botcard').count() == 3 and A.locator('#lobbyBots .botcard').first.is_visible(), 'Aufklappen zeigt die drei Bots')
+        check(A.locator('#lobbyBots .botcard .bi small').count() == 0 and (A.locator('#lobbyBots .botcard').first.get_attribute('title') or ''), 'Bot-Beschreibung steht im Tooltip statt als Text auf der Karte')
+        A.screenshot(path=f'{SHOTS}/bot-auswahl.png')
         A.locator('[data-addbot="ritter"]').click()
         A.wait_for_selector('#lobbyList li:has-text("Sir Quakalot")')
         check(A.locator('[data-addbot="ritter"]').count() == 0 and A.locator('#lobbyBots .botcard').count() == 2, 'hinzugefügter Bot verschwindet aus der Auswahlliste (jede Sorte nur einmal)')
