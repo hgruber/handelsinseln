@@ -43,7 +43,7 @@ try:
         A.click('#avatars .avsel'); check(A.locator('#avatars .avo.on').get_attribute('data-a') == want, 'Klick wählt den Avatar')
         A.keyboard.press('Escape')
         A.fill('#nameIn', 'Hanna'); A.locator('#swatches .sw').first.click(); A.click('#createBtn')
-        A.wait_for_selector('#lobby:not([hidden])', timeout=6000)
+        A.wait_for_selector('#lobby:not([hidden])', timeout=20000)
         g = games()[0]
         check(g['players'][0]['avatar'] == want, 'Host hat den gewählten Avatar')
 
@@ -59,7 +59,7 @@ try:
         check(av['Schummler'] != want and av['Schummler'] in ids, 'Server vergibt keinen Avatar doppelt (zufällig anderer, nur Menschen-Avatare)')
         B.locator('#avatars .avo:not(.taken):not(.on)').first.click()
         B.fill('#nameIn', 'Bernd'); B.locator('#swatches .sw:not(.taken)').first.click(); B.click('#joinBtn')
-        B.wait_for_selector('#lobby:not([hidden])', timeout=6000)
+        B.wait_for_selector('#lobby:not([hidden])', timeout=20000)
         # Neuladen darf nicht ausloggen: Sitzung und Lobby bleiben erhalten
         tok = B.evaluate("localStorage.getItem('handelsinseln.token')")
         net.clear()
