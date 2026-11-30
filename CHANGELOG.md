@@ -13,6 +13,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 - **Lobby-Menü wie das Spielmenü:** Das Hamburger-Menü der Lobby hat dasselbe Symbol am Knopf, Symbole vor jedem Eintrag, die Brett-Zeile (Karte drehen und Brett zentrieren nebeneinander) und dieselbe Gruppierung wie im Spiel (Ansicht, Hilfe und Spielerpass, Spieltisch). Es ist jetzt fast deckend hinterlegt, sodass der Lobby-Inhalt nicht mehr durchscheint. Die Einträge selbst sind unverändert.
 
 ### Behoben
+- **Straßen nach dem Drehen der Karte:** Nach einer Drehung lagen Straßen schräg neben den Kanten statt darauf (sichtbar vor allem am Handy). Sie werden jetzt wie Siedlungen und Städte in die Blickrichtung gestellt und liegen in jeder Drehung genau auf ihrer Kante; die Kürzung vor Siedlungen und Städten sitzt am richtigen Ende.
 - **Spielmenü:** Lange Einträge wie „Auto Ablauf: Manuell → Auto“ brechen nicht mehr um; das Menü ist etwas breiter.
 
 ## [1.2.3] - 2026-11-30

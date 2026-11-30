@@ -524,13 +524,15 @@
     syncLayer(L.edge, edges.map(([e, d]) => {
       const ship = d.k === 's';
       const p = ship ? shipPos(e, d.p, v) : epos(e), col = v.players[d.p] ? v.players[d.p].color : 'rot';
-      // Strassen nicht mitdrehen: das Steinbild wird fuer die Blickrichtung gezeichnet, also je nach Winkel
+      // Strassen nicht mitdrehen (CSS dreht sie wie die Gebaeude in die Blickrichtung zurueck): das Steinbild wird
+      // fuer die Blickrichtung gezeichnet, also je nach Winkel
       // (Weltwinkel + Kameradrehung − Blickrichtung) die passende Ausrichtung und linke/rechte Ende waehlen.
       const rang = ship ? 0 : viewAng(p.ang + cam.rot - cam.crot);
       let ends = '00';
       if (!ship) {
         const [a, b] = Geom.edgeVerts(e), pa = vpos(a);
-        const aLeft = (pa.x - p.x) * Math.cos(rang * Math.PI / 180) + (pa.y - p.y) * Math.sin(rang * Math.PI / 180) < 0;
+        const wa = (rang - cam.rot + cam.crot) * Math.PI / 180; // Bildrichtung in Weltkoordinaten
+        const aLeft = (pa.x - p.x) * Math.cos(wa) + (pa.y - p.y) * Math.sin(wa) < 0;
         ends = aLeft ? endKind(a) + endKind(b) : endKind(b) + endKind(a);
       }
       return { key: e, sig: ship ? 's' + d.p : 'r' + d.p + '|' + ends + '|' + Math.round(rang), make: () => ship ? piece('ship', p.x, p.y, p.ang, Art.ship(col)) : piece('road', p.x, p.y, 0, Art.road(col, rang, ends)) };
