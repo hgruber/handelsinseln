@@ -683,6 +683,53 @@ async function testTischAngebot() {
   } finally { T.close(); }
 }
 
+// Verwaltung: Freischaltung per Hilfsprogramm, Übersicht, Löschen von Partie, Bericht und Pass.
+async function testVerwaltung() {
+  const T = await boot({ NO_SAVE: 0 });
+  try {
+    const { execFileSync } = require('child_process');
+    const crypto = require('crypto');
+    const { serverId } = await T.get('/api/config');
+    const pid = (p) => crypto.createHmac('sha256', p).update(serverId).digest('hex');
+    const adm = pid('anker boje kiel mast'), fremd = pid('eins zwei drei vier');
+    const ADMIN = path.join(path.dirname(BIN), 'admin');
+    execFileSync(ADMIN, ['hinzu', 'Anker Boje Kiel Mast', 'Test'], { env: { ...process.env, DATA_DIR: T.dataDir } });
+    assert.equal((await T.post('/api/admin', { personId: fremd })).status, 403, 'ohne Freischaltung kein Zugang');
+    assert.equal((await T.post('/api/admin', { personId: 'zz' })).status, 400, 'ungültige ID');
+    assert.equal((await T.post('/api/person', { personId: adm })).admin, true, 'Spielerpass meldet die Verwaltung');
+    assert.equal((await T.post('/api/person', { personId: fremd })).admin, false);
+
+    const j = await T.post('/api/join', { name: 'Gast', color: 'rot', create: true });
+    await T.post('/api/person/link', { token: j.token, personId: fremd });
+    fs.writeFileSync(path.join(T.dataDir, 'partien.jsonl'), JSON.stringify({
+      room: 'alt', endedAt: '2026-01-01T00:00:00.000Z', result: 'sieg', winner: 'Gast',
+      players: [{ name: 'Gast', vp: 10, personIds: [fremd] }, { name: 'Bert', vp: 4 }],
+    }) + '\n');
+    let u = await T.post('/api/admin', { personId: adm });
+    assert.equal(u.status, 200);
+    assert.equal(u.partien.length, 1, 'laufende Partie sichtbar');
+    assert.equal(u.berichte.length, 1, 'Abschlussbericht sichtbar');
+    const pass = u.passe.find((p) => !p.du);
+    assert.ok(pass && pass.id.length === 12 && pass.laufend === 1 && pass.beendet === 1, 'Pass gekürzt mit Partien');
+    assert.ok(!JSON.stringify(u).includes(fremd), 'volle fremde Personen-ID bleibt beim Server');
+
+    let r = await T.post('/api/admin/loeschen', { personId: adm, art: 'pass', ziel: adm.slice(0, 12) });
+    assert.equal(r.status, 400, 'Pass der Verwaltung nur über das Hilfsprogramm');
+    assert.equal((await T.post('/api/admin/loeschen', { personId: fremd, art: 'partie', ziel: j.game })).status, 403);
+    assert.equal((await T.post('/api/admin/loeschen', { personId: adm, art: 'pass', ziel: pass.id })).ok, true);
+    assert.equal((await T.post('/api/person', { personId: fremd })).partien.length, 0, 'Pass ist von Partie und Bericht gelöst');
+    assert.equal((await T.post('/api/admin/loeschen', { personId: adm, art: 'bericht', ziel: u.berichte[0].key })).ok, true);
+    assert.equal((await T.post('/api/admin/loeschen', { personId: adm, art: 'partie', ziel: j.game })).ok, true);
+    u = await T.post('/api/admin', { personId: adm });
+    assert.equal(u.partien.length + u.berichte.length + u.passe.length, 0, 'alles gelöscht');
+    assert.equal((await T.post('/api/join', { token: j.token, name: 'Gast', color: 'rot' })).game !== j.game, true, 'alter Token führt nicht mehr in die Partie');
+
+    execFileSync(ADMIN, ['entfernen', 'anker boje kiel mast'], { env: { ...process.env, DATA_DIR: T.dataDir } });
+    assert.equal((await T.post('/api/admin', { personId: adm })).status, 403, 'Freischaltung entfernt, ohne Neustart');
+    console.log('  ✓ Verwaltung (Hilfsprogramm, Übersicht, Löschen von Partie, Bericht und Pass)');
+  } finally { T.close(); }
+}
+
 (async () => {
   try {
     await testStatic();
@@ -694,6 +741,7 @@ async function testTischAngebot() {
     await testPerson();
     await testPause();
     await testPassAblauf();
+    await testVerwaltung();
     await testGanzePartie(2, 6);
     await testGanzePartie(3, 8);
     console.log('API-Tests bestanden');

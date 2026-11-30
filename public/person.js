@@ -91,54 +91,104 @@
     if (r && r.error) console.warn('Spielerpass nicht verknüpft:', r.error);
   }
 
-  function open(html, cls) {
-    close();
+  // ---------------------------------------------------------------- Fenster
+  // Ein Fenster zur Zeit. Escape und Klick daneben schließen; der Fokus bleibt im Fenster und kehrt danach
+  // zum auslösenden Element zurück (auch über mehrere Ansichten hinweg).
+  let back = null;
+  function open(html, cls, label) {
+    const prev = box ? back : document.activeElement;
+    close(true);
+    back = prev;
     box = document.createElement('div');
     box.className = 'passback';
-    box.innerHTML = '<div class="passbox glass ' + (cls || '') + '" role="dialog" aria-modal="true">' + html + '</div>';
+    box.innerHTML = '<div class="passbox ' + (cls || '') + '" role="dialog" aria-modal="true" aria-label="' + C.esc(label || 'Spielerpass') + '">' + html + '</div>';
     document.body.appendChild(box);
     box.addEventListener('click', (e) => { if (e.target === box) close(); });
-    return box.querySelector('.passbox');
+    document.addEventListener('keydown', onKey, true);
+    const b = box.querySelector('.passbox');
+    const f = b.querySelector('[data-focus]') || b.querySelector('.ptab.on') || b.querySelector('button');
+    if (f) f.focus({ preventScroll: true });
+    return b;
   }
-  function close() { if (box) { box.remove(); box = null; } }
+  function onKey(e) {
+    if (!box) return;
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); return; }
+    if (e.key !== 'Tab') return;
+    const fs = [...box.querySelectorAll('button, a[href], input')].filter((x) => !x.disabled && x.offsetParent !== null);
+    if (!fs.length) return;
+    const i = fs.indexOf(document.activeElement);
+    if (e.shiftKey ? i <= 0 : i === fs.length - 1) { e.preventDefault(); fs[e.shiftKey ? fs.length - 1 : 0].focus(); }
+  }
+  function close(keep) {
+    if (!box) return;
+    box.remove(); box = null;
+    document.removeEventListener('keydown', onKey, true);
+    if (keep === true) return;
+    if (back && back.isConnected) back.focus({ preventScroll: true });
+    back = null;
+  }
+
+  const X = '<button type="button" class="pclose" data-p="close" aria-label="Schließen" title="Schließen">✕</button>';
+  const kopfzeile = (titel) => '<header class="phead"><h2>' + titel + '</h2>' + X + '</header>';
+  const woerter = (p, cls) => '<div class="passwords' + (cls ? ' ' + cls : '') + '">' + p.split(' ').map((w) => '<span class="pw">' + C.esc(w) + '</span>').join(' ') + '</div>';
+  const ersetzt = () => (getPass() && aktiv()
+    ? '<p class="phint">Dein bisheriger Pass wird auf diesem Gerät ersetzt. Notiere ihn vorher, wenn du ihn noch brauchst.</p>' : '');
 
   function dialog() {
     const pass = getPass();
     if (!pass) { return choose(); }
-    const words = pass.split(' ').map((w) => C.esc(w)).join(' ');
     const b = open(
       kopf() + tabs('pass') +
-      '<div class="passwords">' + words + '</div>' +
-      '<p class="pnote">Mit diesen Wörtern findest du deine Partien auf jedem Gerät wieder. Behandle sie wie ein Passwort – wer sie kennt, sieht deine Partien. Notiere sie dir, bevor du eine Partie pausierst: Verliert der Browser seine Daten, kommt sonst niemand mehr an die Partie. Ein Spielerpass samt seinen Partien wird nach 30 Tagen ohne Zugriff gelöscht.</p>' +
-      '<div class="pact column">' +
-      '<button type="button" class="btn ghostb" data-p="new">Neuen Pass anlegen</button>' +
+      '<section class="psec"><h3 class="pq">Deine vier Wörter</h3>' + woerter(pass) +
+      '<p class="pnote">Mit diesen Wörtern findest du deine Partien auf jedem Gerät wieder. Behandle sie wie ein Passwort – wer sie kennt, sieht deine Partien.</p>' +
+      '<p class="phint">Notiere sie dir, bevor du eine Partie pausierst: Verliert der Browser seine Daten, kommt sonst niemand mehr an die Partie.</p>' +
+      '<p class="pnote small">Ein Spielerpass samt seinen Partien wird nach 30 Tagen ohne Zugriff gelöscht.</p></section>' +
+      '<section class="psec"><h3 class="pq">Anderer Pass</h3><div class="pact">' +
       '<button type="button" class="btn ghostb" data-p="in">Vorhandenen Pass eingeben</button>' +
-      '<button type="button" class="btn ghostb" data-p="clear">Pass von diesem Gerät entfernen</button>' +
-      '</div><div class="pact"><button type="button" class="btn" data-p="close">Schließen</button></div>'
+      '<button type="button" class="btn ghostb" data-p="new">Neuen Pass anlegen</button></div></section>' +
+      '<footer class="pfoot"><button type="button" class="pdanger" data-p="clear">Pass von diesem Gerät entfernen …</button></footer>',
+      '', 'Mein Spielerpass'
     );
+    adminLink(b);
     b.addEventListener('click', (e) => {
-      if (e.target.closest('[data-pass]')) { e.preventDefault(); dialog(); return; }
       const x = e.target.closest('[data-p]'); if (!x) return;
       const what = x.dataset.p;
       if (what === 'list') list();
       else if (what === 'pass') { /* schon offen */ }
       else if (what === 'new') anew();
       else if (what === 'in') enter();
-      else if (what === 'clear') {
-        setPass(''); loesen(); close();
+      else if (what === 'clear') entfernen();
+      else close();
+    });
+  }
+
+  // Entfernen ist der einzige Schritt, nach dem die Partien ohne die Wörter verloren sind: erst bestätigen.
+  function entfernen() {
+    const b = open(
+      kopfzeile('Pass entfernen?') +
+      '<p class="pnote">Ohne diese vier Wörter kommst du danach nicht mehr an deine Partien – auch nicht an pausierte. Hast du sie notiert?</p>' +
+      woerter(getPass()) +
+      '<div class="pact end"><button type="button" class="btn ghostb" data-p="back" data-focus>Abbrechen</button>' +
+      '<button type="button" class="btn red" data-p="clearok">Entfernen</button></div>',
+      'warnbox', 'Spielerpass entfernen'
+    );
+    b.addEventListener('click', (e) => {
+      const x = e.target.closest('[data-p]'); if (!x) return;
+      if (x.dataset.p === 'clearok') {
+        setPass(''); loesen(); istAdmin = null; close();
         C.toast('Spielerpass von diesem Gerät entfernt.', 'ok');
-      }
+      } else if (x.dataset.p === 'back') dialog();
       else close();
     });
   }
 
   function choose() {
     const b = open(
-      '<div class="pq">Spielerpass</div>' +
+      kopfzeile('Spielerpass') +
       '<p class="pnote">Mit einem Spielerpass findest du deine Partien wieder – auch nach dem Löschen der Browserdaten oder auf einem anderen Gerät. Normalerweise legt der Browser ihn von selbst an. Nach 30 Tagen ohne Zugriff wird er samt seinen Partien gelöscht.</p>' +
-      '<div class="pact column"><button type="button" class="btn gold" data-p="new">Neuen Pass anlegen</button>' +
-      '<button type="button" class="btn ghostb" data-p="in">Vorhandenen eingeben</button></div>' +
-      '<div class="pact"><button type="button" class="btn" data-p="close">Abbrechen</button></div>'
+      '<div class="pact"><button type="button" class="btn ghostb" data-p="in">Vorhandenen eingeben</button>' +
+      '<button type="button" class="btn gold" data-p="new" data-focus>Neuen Pass anlegen</button></div>',
+      '', 'Spielerpass'
     );
     b.addEventListener('click', (e) => {
       const x = e.target.closest('[data-p]'); if (!x) return;
@@ -150,40 +200,47 @@
 
   function anew() {
     const p = root.Woerter.pass();
+    const zurueck = aktiv() ? dialog : close;
     const b = open(
-      '<div class="pq">Dein Spielerpass</div>' +
-      '<div class="passwords big">' + C.esc(p) + '</div>' +
+      kopfzeile('Dein neuer Spielerpass') + woerter(p, 'big') +
       '<p class="pnote">Notiere dir diese vier Wörter jetzt. Sie werden nicht wieder angezeigt. Wer sie kennt, sieht deine Partien. Nach 30 Tagen ohne Zugriff wird der Pass samt seinen Partien gelöscht.</p>' +
-      '<div class="pact"><button type="button" class="btn gold" data-p="ok">Ich habe sie notiert</button>' +
-      '<button type="button" class="btn ghostb" data-p="no">Abbrechen</button></div>'
+      ersetzt() +
+      '<div class="pact end"><button type="button" class="btn ghostb" data-p="no">Abbrechen</button>' +
+      '<button type="button" class="btn gold" data-p="ok" data-focus>Ich habe sie notiert</button></div>',
+      '', 'Neuer Spielerpass'
     );
     b.addEventListener('click', (e) => {
       const x = e.target.closest('[data-p]'); if (!x) return;
       if (x.dataset.p === 'ok') {
-        setPass(p); binden(); close(); link();
+        setPass(p); istAdmin = null; binden(); close(); link();
         C.toast('Spielerpass angelegt.', 'ok');
-      } else close();
+      } else if (x.dataset.p === 'no') zurueck();
+      else close();
     });
   }
 
   function enter() {
+    const zurueck = aktiv() ? dialog : close;
     const b = open(
-      '<div class="pq">Spielerpass eingeben</div>' +
-      '<p class="pnote">Gib die vier Wörter ein, getrennt durch Leerzeichen.</p>' +
-      '<input class="passin" type="text" maxlength="80" autocomplete="off" spellcheck="false" aria-label="Spielerpass">' +
-      '<div class="pact"><button type="button" class="btn gold" data-p="ok">Weiter</button>' +
-      '<button type="button" class="btn ghostb" data-p="no">Abbrechen</button></div>'
+      kopfzeile('Spielerpass eingeben') +
+      '<label class="pfield"><span class="pnote">Gib die vier Wörter ein, getrennt durch Leerzeichen.</span>' +
+      '<input class="passin" type="text" maxlength="80" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="wort wort wort wort" data-focus></label>' +
+      ersetzt() +
+      '<div class="pact end"><button type="button" class="btn ghostb" data-p="no">Abbrechen</button>' +
+      '<button type="button" class="btn gold" data-p="ok">Weiter</button></div>',
+      '', 'Spielerpass eingeben'
     );
     const inp = b.querySelector('.passin');
-    inp.focus();
     const go = async () => {
       const p = normalize(inp.value);
-      if (p.split(' ').length !== 4) { C.toast('Bitte alle vier Wörter eingeben.', 'warn'); return; }
-      setPass(p); binden(); close(); await link(); list();
+      if (p.split(' ').length !== 4) { C.toast('Bitte alle vier Wörter eingeben.', 'warn'); inp.focus(); return; }
+      setPass(p); istAdmin = null; binden(); close(); await link(); list();
     };
     b.addEventListener('click', (e) => {
       const x = e.target.closest('[data-p]'); if (!x) return;
-      if (x.dataset.p === 'ok') go(); else close();
+      if (x.dataset.p === 'ok') go();
+      else if (x.dataset.p === 'no') zurueck();
+      else close();
     });
     inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
   }
@@ -213,7 +270,7 @@
     return { token: r.token, game: r.game };
   }
 
-  // Kopf von „Meine Partien“: Avatar mit Farbring, Name und Farbe aus diesem Browser.
+  // Kopf von „Meine Partien“/„Mein Spielerpass“: Avatar mit Farbring, Name und Farbe aus diesem Browser.
   function kopf() {
     const name = (() => { try { return localStorage.getItem('handelsinseln.name') || 'Spieler'; } catch (e) { return 'Spieler'; } })();
     const av = (() => { try { return localStorage.getItem('handelsinseln.avatar') || ''; } catch (e) { return ''; } })();
@@ -221,16 +278,40 @@
     const hex = (root.Art && root.Art.COLORS[col]) || '#8a93a6';
     const colName = (root.Art && root.Art.COLOR_NAMES[col]) || '';
     const avName = ((root.Avatars && root.Avatars.HUMAN.find((a) => a.id === av)) || {}).name || '';
-    return '<div class="passid"><span class="pidav" style="--pc:' + hex + '">' +
+    return '<header class="phead"><div class="passid"><span class="pidav" style="--pc:' + hex + '">' +
       (av ? '<img src="img/av/' + encodeURIComponent(av) + '.webp" alt="' + C.esc(avName) + '" draggable="false">' : '') +
-      '</span><span><b>' + C.esc(name) + '</b><small><a href="#" data-pass="1">Spielerpass aktiv</a>' +
-      (colName ? ' · ' + C.esc(colName) : '') + '</small></span></div>';
+      '</span><span class="pidtx"><b>' + C.esc(name) + '</b><small>' + (aktiv() ? 'Spielerpass aktiv' : 'Spielerpass') +
+      (colName ? ' · ' + C.esc(colName) : '') +
+      '<span class="padmin"' + (istAdmin ? '' : ' hidden') + '> · <a href="/verwaltung.html">Verwaltung</a></span></small></span></div>' +
+      X + '</header>';
   }
   function tabs(active) {
-    return '<div class="ptabs">' +
-      '<button type="button" class="ptab' + (active === 'list' ? ' on' : '') + '" data-p="list">Meine Partien</button>' +
-      '<button type="button" class="ptab' + (active === 'pass' ? ' on' : '') + '" data-p="pass">Mein Spielerpass</button>' +
+    return '<div class="ptabs" role="tablist">' +
+      '<button type="button" role="tab" aria-selected="' + (active === 'list') + '" class="ptab' + (active === 'list' ? ' on' : '') + '" data-p="list">Meine Partien</button>' +
+      '<button type="button" role="tab" aria-selected="' + (active === 'pass') + '" class="ptab' + (active === 'pass' ? ' on' : '') + '" data-p="pass">Mein Spielerpass</button>' +
       '</div>';
+  }
+
+  // Eintrag „Verwaltung“ nur für freigeschaltete Pässe (/api/person meldet admin). Einmal je Pass nachfragen.
+  let istAdmin = null;
+  async function adminLink(b) {
+    if (istAdmin === null) {
+      const pass = getPass();
+      const id = pass && await personId(pass);
+      if (!id) return;
+      const r = await C.post('/api/person', { personId: id });
+      if (!r || r.error || getPass() !== pass) return;
+      istAdmin = r.admin === true;
+    }
+    const a = b.querySelector('.padmin');
+    if (a) a.hidden = !istAdmin;
+  }
+
+  // Platz in einer beendeten Partie (gleiche Punkte teilen sich den Platz).
+  function platz(p) {
+    const P = p.players || [], me = P.find((q) => q.you);
+    if (!me) return null;
+    return 1 + P.filter((q) => (q.vp || 0) > (me.vp || 0)).length;
   }
 
   async function list() {
@@ -242,29 +323,44 @@
     if (!id) { C.toast('Der Spielerpass braucht HTTPS oder localhost.', 'err'); return; }
     const r = await C.post('/api/person', { personId: id });
     if (r.error) { C.toast(r.error, 'err'); return; }
-    const rows = (r.partien || []).map((p, i) => {
+    istAdmin = r.admin === true;
+    const P = r.partien || [];
+    const offen = [], fertig = [];
+    P.forEach((p, i) => (p.running ? offen : fertig).push([p, i]));
+    const PHASE = { lobby: 'Lobby', setup: 'Aufbau', main: 'Läuft' };
+    // Offene Partien: Status, Mitspieler und eine deutliche Fortsetzen-Aktion.
+    const offenHTML = offen.map(([p, i]) => {
       const others = (p.players || []).filter((q) => !q.you).map((q) => q.name).join(', ');
-      const sub = (t) => (t ? '<span class="psub">' + C.esc(t) + '</span>' : '');
-      if (p.running) {
-        // Dieselbe Sitzung (gleicher Token) braucht keinen Fortsetzen-Knopf.
-        const hier = !p.paused && !!p.token && p.token === C.token();
-        const line = [others, p.paused ? 'Pausiert' : '', hier ? 'Du spielst gerade' : ''].filter(Boolean).join(' · ');
-        return '<div class="prow"><div><b>' + C.esc(p.name) + '</b>' + sub(line) + '</div>' +
-          (hier ? '' : '<button type="button" class="btn gold" data-i="' + i + '">Fortsetzen</button>') + '</div>';
-      }
-      const dt = p.endedAt ? new Date(p.endedAt).toLocaleDateString('de-DE') : '';
-      return '<div class="prow end" data-i="' + i + '" title="Endstand, Punkteverlauf und Regeln ansehen"><div><b>' + C.esc(p.name) + '</b>' + sub(
-        (dt ? 'Beendet am ' + dt : 'Beendet') + (others ? ' · ' + others : '') +
-        (p.winner ? ' · Sieger: ' + p.winner : '') + (p.vp != null ? ' · ' + p.vp + ' Punkte' : '')
-      ) + '</div></div>';
+      // Dieselbe Sitzung (gleicher Token) braucht keinen Fortsetzen-Knopf.
+      const hier = !p.paused && !!p.token && p.token === C.token();
+      const tag = hier ? '<span class="ptag here">Du spielst gerade</span>'
+        : p.paused ? '<span class="ptag paused">Pausiert</span>' : '<span class="ptag run">' + (PHASE[p.phase] || 'Läuft') + '</span>';
+      return '<div class="prow open' + (p.paused ? ' paused' : '') + '"><span class="pmain">' + tag +
+        '<b>' + C.esc(others ? 'Mit ' + others : 'Ohne Mitspieler') + '</b><span class="psub">als ' + C.esc(p.name) + '</span></span>' +
+        (hier ? '' : '<button type="button" class="btn gold small" data-i="' + i + '">Fortsetzen</button>') + '</div>';
     }).join('');
+    // Beendete Partien: kompakt mit Datum, Ergebnis und Platz; ein Klick öffnet den Rückblick.
+    const fertigHTML = fertig.map(([p, i]) => {
+      const d = p.endedAt ? new Date(p.endedAt) : null;
+      const others = (p.players || []).filter((q) => !q.you).map((q) => q.name).join(', ');
+      const pl = platz(p), n = (p.players || []).length;
+      const sieg = p.result === 'sieg' && p.winner && p.winner === p.name;
+      const ergebnis = p.result !== 'sieg' ? 'Ohne Sieger' : sieg ? 'Sieg' : pl ? pl + '. Platz' + (n ? ' von ' + n : '') : 'Beendet';
+      const sub = [others ? 'mit ' + others : '', p.result === 'sieg' && !sieg && p.winner ? 'Sieger: ' + p.winner : ''].filter(Boolean).join(' · ');
+      return '<button type="button" class="prow end" data-i="' + i + '" title="Endstand, Punkteverlauf und Regeln ansehen">' +
+        '<span class="pdate">' + (d ? '<b>' + d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }) + '</b><small>' + d.getFullYear() + '</small>' : '<b>–</b>') + '</span>' +
+        '<span class="pmain"><b class="' + (sieg ? 'win' : '') + '">' + C.esc(ergebnis) + (p.vp != null ? '<span class="pvp"> · ' + p.vp + ' Punkte</span>' : '') + '</b>' +
+        (sub ? '<span class="psub">' + C.esc(sub) + '</span>' : '') + '</span><span class="pchev" aria-hidden="true">›</span></button>';
+    }).join('');
+    const gruppe = (titel, n, html) => '<section class="pgroup"><h3 class="pq">' + titel + ' <small>' + n + '</small></h3>' + html + '</section>';
     const b = open(
       kopf() + tabs('list') +
-      (rows ? '<div class="plist">' + rows + '</div>' : '<p class="pnote">Keine Partien gefunden. Laufende Partien erscheinen hier, sobald dieses Gerät mit dem Pass verknüpft ist.</p>') +
-      '<div class="pact"><button type="button" class="btn" data-p="close">Schließen</button></div>'
+      (P.length ? '<div class="plist">' + (offen.length ? gruppe('Offene Partien', offen.length, offenHTML) : '') +
+        (fertig.length ? gruppe('Beendet', fertig.length, fertigHTML) : '') + '</div>'
+        : '<p class="pempty">Keine Partien gefunden. Laufende Partien erscheinen hier, sobald dieses Gerät mit dem Pass verknüpft ist.</p>'),
+      '', 'Meine Partien'
     );
     b.addEventListener('click', async (e) => {
-      if (e.target.closest('[data-pass]')) { e.preventDefault(); dialog(); return; }
       const c = e.target.closest('[data-p]');
       if (c) {
         if (c.dataset.p === 'pass') dialog();
@@ -272,7 +368,7 @@
         return;
       }
       const x = e.target.closest('[data-i]'); if (!x) return;
-      const p = r.partien[Number(x.dataset.i)];
+      const p = P[Number(x.dataset.i)];
       if (!p) return;
       if (!p.running) { detail(p); return; }
       const res = await fortsetzen(p);
@@ -325,11 +421,10 @@
     const regeln = root.Lobby && root.Lobby.deviationsHTML && p.settings
       ? '<div class="pregeln"><h4>Regeln dieser Partie</h4>' + root.Lobby.deviationsHTML(p.settings) + '</div>' : '';
     const b = open(
-      '<div class="pq">Partie' + (dt ? ' vom ' + dt : '') + '</div>' +
+      kopfzeile('Partie' + (dt ? ' vom ' + dt : '')) +
       '<p class="pnote">' + C.esc(meta) + '</p>' + rank + curve(p) + regeln +
-      '<div class="pact"><button type="button" class="btn ghostb" data-p="back">Zurück zu meinen Partien</button>' +
-      '<button type="button" class="btn" data-p="close">Schließen</button></div>',
-      'wide'
+      '<div class="pact start"><button type="button" class="btn ghostb" data-p="back" data-focus>‹ Zurück zu meinen Partien</button></div>',
+      'wide', 'Rückblick auf die Partie'
     );
     b.addEventListener('click', (e) => {
       const x = e.target.closest('[data-p]'); if (!x) return;

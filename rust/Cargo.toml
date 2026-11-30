@@ -13,6 +13,7 @@ indexmap = { version = "2", features = ["serde"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 rcgen = { version = "0.13", default-features = false, features = ["ring", "pem"] }
 rustls-pemfile = "2"
+ring = "0.17"
 
 [[bin]]
 name = "handelsinseln"
@@ -21,6 +22,10 @@ path = "src/main.rs"
 [[bin]]
 name = "spiele"
 path = "src/bin/spiele.rs"
+
+[[bin]]
+name = "admin"
+path = "src/bin/admin.rs"
 
 [[bin]]
 name = "arena"

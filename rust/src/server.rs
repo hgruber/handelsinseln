@@ -102,7 +102,7 @@ impl Inner {
             }
         }
     }
-    fn mark_dirty(&mut self) {
+    pub(crate) fn mark_dirty(&mut self) {
         self.dirty_since = Some(now_ms());
     }
     /// Zugriff auf einen Spielerpass vermerken (Grundlage der 30-Tage-Aufräumung).
@@ -496,6 +496,8 @@ fn handle<W: Write>(app: &App, stream: &mut W, req: &Request) -> io::Result<()> 
             "/api/person",
             "/api/person/link",
             "/api/person/resume",
+            "/api/admin",
+            "/api/admin/loeschen",
         ]
         .contains(&path)
     {
@@ -514,7 +516,7 @@ fn handle_post<W: Write>(app: &App, stream: &mut W, req: &Request, path: &str) -
     let mut inner = app.inner.lock().unwrap();
 
     // Der Pass ist über die Personen-ID ein Orakel: Anfragen mengenbegrenzen (global, 300/min).
-    if path == "/api/person" || path == "/api/person/resume" {
+    if path == "/api/person" || path == "/api/person/resume" || path.starts_with("/api/admin") {
         let now = now_ms();
         let e = &mut inner.person_tries;
         if now - e.1 > 60_000 {
@@ -524,6 +526,11 @@ fn handle_post<W: Write>(app: &App, stream: &mut W, req: &Request, path: &str) -
         if e.0 > 300 {
             return json_error(stream, 429, "Zu viele Pass-Anfragen – bitte kurz warten.", None);
         }
+    }
+
+    if path.starts_with("/api/admin") {
+        let (code, out) = crate::admin::handle(&mut inner, path, &b);
+        return http::send_json(stream, code, &out);
     }
 
     if path == "/api/watch" {
@@ -697,7 +704,8 @@ fn handle_post<W: Write>(app: &App, stream: &mut W, req: &Request, path: &str) -
             inner.person_seen(&id);
         }
         log::info("person_partien", &[("laufend", laufend.to_string()), ("gesamt", partien.len().to_string())]);
-        http::send_json(stream, 200, &json!({"partien": partien}))
+        let admin = crate::admin::ist_admin(&inner.data_dir, &id);
+        http::send_json(stream, 200, &json!({"partien": partien, "admin": admin}))
     } else if path == "/api/person/link" {
         let id = match b.get("personId").and_then(|v| v.as_str()).and_then(norm_person) {
             Some(x) => x,
@@ -824,37 +832,44 @@ fn passe_aufraeumen(inner: &mut Inner) {
     if abgelaufen.is_empty() {
         return;
     }
-    for id in &abgelaufen {
+    let partien = passe_entfernen(inner, &abgelaufen, "Spielerpass abgelaufen");
+    log::info(
+        "passe_abgelaufen",
+        &[
+            ("passe", abgelaufen.len().to_string()),
+            ("partien", partien.to_string()),
+        ],
+    );
+}
+
+/// Spielerpässe entfernen: Register, ihre pausierten Partien und die Zuordnung in laufenden
+/// Partien und Abschlussberichten. Liefert die Zahl der entfernten pausierten Partien.
+pub(crate) fn passe_entfernen(inner: &mut Inner, ids: &[String], grund: &str) -> usize {
+    for id in ids {
         inner.personen.remove(id);
     }
     inner.save_personen();
     let mut remove = Vec::new();
     for room in inner.hub.rooms.values_mut() {
-        if room.paused_at.is_some() && room.game.S.players.iter().any(|p| p.person_verloren(&abgelaufen)) {
-            room.removed_why = Some("Spielerpass abgelaufen".into());
+        if room.paused_at.is_some() && room.game.S.players.iter().any(|p| p.person_verloren(ids)) {
+            room.removed_why = Some(grund.into());
             remove.push(room.id.clone());
         }
     }
     for rid in &remove {
-        room_gone(inner, rid, "Spielerpass abgelaufen");
+        room_gone(inner, rid, grund);
         drop_room(inner, rid);
     }
     for room in inner.hub.rooms.values_mut() {
         for p in room.game.S.players.iter_mut() {
-            p.personen_aufraeumen(&abgelaufen);
+            p.personen_aufraeumen(ids);
         }
     }
     if !inner.no_save {
-        archiv_personen_entfernen(&inner.data_dir, &abgelaufen);
+        archiv_personen_entfernen(&inner.data_dir, ids);
     }
     inner.mark_dirty();
-    log::info(
-        "passe_abgelaufen",
-        &[
-            ("passe", abgelaufen.len().to_string()),
-            ("partien", remove.len().to_string()),
-        ],
-    );
+    remove.len()
 }
 
 /// Abgelaufene Personen-IDs aus den Abschlussberichten entfernen; die Berichte selbst bleiben
@@ -921,7 +936,7 @@ fn env_ms(name: &str, def: i64) -> i64 {
 }
 
 /// Personen-ID: 64 Hex-Zeichen (HMAC-SHA256), Kleinbuchstaben.
-fn norm_person(s: &str) -> Option<String> {
+pub(crate) fn norm_person(s: &str) -> Option<String> {
     let s = s.trim().to_ascii_lowercase();
     if s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit()) {
         Some(s)
@@ -932,7 +947,7 @@ fn norm_person(s: &str) -> Option<String> {
 
 /// Steht die Personen-ID an diesem Platz des Abschlussberichts?
 /// Neu ist die Liste `personIds`; `personId` bleibt für ältere Berichte lesbar.
-fn bericht_person(p: &Value, id: &str) -> bool {
+pub(crate) fn bericht_person(p: &Value, id: &str) -> bool {
     p.get("personIds")
         .and_then(|x| x.as_array())
         .map(|a| a.iter().any(|x| x.as_str() == Some(id)))
@@ -1318,7 +1333,7 @@ fn room_gone(inner: &mut Inner, rid: &str, reason: &str) {
     }
 }
 
-fn drop_room(inner: &mut Inner, rid: &str) {
+pub(crate) fn drop_room(inner: &mut Inner, rid: &str) {
     let room = match inner.hub.remove_room(rid) {
         Some(r) => r,
         None => return,

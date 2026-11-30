@@ -158,10 +158,11 @@ input:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(232, 185, 90
 .login-id small { color: var(--muted); font-size: 12.5px; }
 .login-id small a { color: var(--gold2, #f8dc92); text-decoration: underline; text-underline-offset: 2px; }
 #loginIdNav { margin: 0 0 14px; }
-.ptabs { display: flex; gap: 6px; }
-.ptab { flex: 1; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255, 255, 255, .05); color: var(--muted); font: 600 13px var(--sans); cursor: pointer; }
-.ptab:hover { background: rgba(255, 255, 255, .1); color: var(--text); }
-.ptab.on { background: rgba(232, 185, 90, .16); border-color: var(--gold); color: var(--gold2); }
+/* Reiter als Segmentleiste (Anmeldung, Spielerpass, Verwaltung) */
+.ptabs { display: flex; gap: 3px; padding: 3px; border-radius: 13px; background: rgba(0, 0, 0, .25); border: 1px solid var(--line); }
+.ptab { flex: 1; padding: 8px 10px; border-radius: 10px; border: 1px solid transparent; background: none; color: var(--muted); font: 600 13px var(--sans); cursor: pointer; transition: background .12s, color .12s; }
+.ptab:hover { background: rgba(255, 255, 255, .08); color: var(--text); }
+.ptab.on { background: rgba(232, 185, 90, .18); border-color: rgba(232, 185, 90, .6); color: var(--gold2); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08); }
 .swatches { display: flex; gap: 12px; justify-content: center; flex-wrap: nowrap; padding: 4px 0; }
 .sw { width: 52px; height: auto; aspect-ratio: 1; flex: 0 1 52px; min-width: 0; border-radius: 50%; border: 3px solid rgba(255, 255, 255, .35); background: radial-gradient(circle at 32% 28%, color-mix(in srgb, var(--c) 55%, #fff), var(--c) 55%, var(--c2)); box-shadow: 0 5px 12px rgba(0, 0, 0, .45), inset 0 -5px 9px rgba(0, 0, 0, .25); transition: transform .15s, box-shadow .15s; display: grid; place-items: center; font-size: 22px; color: rgba(0, 0, 0, .55); padding: 0; }
 .sw:hover:not(:disabled) { transform: translateY(-3px) scale(1.08); }
@@ -417,6 +418,7 @@ body.ctl #btnLog { display: none; }
 #toasts { position: fixed; left: 50%; top: 74px; transform: translateX(-50%); z-index: 70; display: grid; gap: 8px; justify-items: center; pointer-events: none; }
 .toast { padding: 10px 18px; border-radius: 12px; font-weight: 600; max-width: min(560px, 92vw); text-align: center; pointer-events: auto; background: #4a1b1b; border: 1px solid #ff8f84; color: #ffe1dd; box-shadow: 0 10px 28px rgba(0, 0, 0, .5); animation: toastin .3s cubic-bezier(.3, 1.5, .5, 1) both; }
 .toast.warn { background: #4a3a14; border-color: var(--gold); color: #ffeab6; } .toast.info { background: #153552; border-color: #7fc4ff; color: #d9efff; }
+.toast.ok { background: #143d2a; border-color: #6fe3a0; color: #d6f7e5; }
 .toast.sticky { cursor: pointer; padding-right: 30px; position: relative; } .toast.sticky::after { content: '✕'; position: absolute; right: 10px; top: 8px; font-size: 13px; opacity: .7; }
 .toast.out { opacity: 0; transform: translateY(-8px); transition: .35s; }
 @keyframes toastin { from { opacity: 0; transform: translateY(-14px) scale(.9); } }
@@ -711,33 +713,79 @@ body.ctl #armPanel .aact .btn.big { min-width: 0; padding: 7px 14px; font-size: 
 .pairbox .ptime { margin: 0; font-size: 13px; color: var(--muted); }
 .pairbox .pact { margin-top: 2px; }
 
-/* Spielerpass: Verwaltung und Partienliste */
+/* Spielerpass: „Mein Spielerpass“, „Meine Partien“, Rückblick – Fenster im Stil der übrigen Dialoge */
 .psep { color: var(--muted); }
-.passback { position: fixed; inset: 0; z-index: 72; display: grid; place-items: center; padding: 16px; background: rgba(4, 10, 22, .62); }
-.passbox { display: grid; gap: 12px; padding: 22px; border-radius: 22px; border: 2px solid var(--gold); max-width: min(94vw, 460px); width: 100%; }
-.passbox .pq { font: 700 12px var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--gold2); }
-.passwords { font: 700 20px/1.6 var(--serif); letter-spacing: .04em; color: #fff2c0; background: rgba(0, 0, 0, .25); border-radius: 12px; padding: 12px 14px; text-align: center; word-spacing: .3em; }
-.passwords.big { font-size: 26px; line-height: 1.7; }
-.passin { width: 100%; box-sizing: border-box; font: 600 18px var(--sans); letter-spacing: .06em; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, .2); background: rgba(0, 0, 0, .25); color: inherit; }
-.passbox .pnote { margin: 0; font-size: 13.5px; color: var(--muted); }
+.passback { position: fixed; inset: 0; z-index: 72; display: grid; place-items: center; padding: 16px; background: rgba(3, 8, 18, .55); animation: fade .2s both; }
+.passbox { display: grid; gap: 14px; width: min(94vw, 480px); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 18px 22px 22px; border-radius: 22px; border: 1px solid var(--line); background: linear-gradient(180deg, rgba(27, 45, 76, .97), rgba(10, 20, 38, .98)); box-shadow: 0 18px 50px rgba(0, 0, 0, .6), inset 0 1px 0 rgba(255, 255, 255, .09); text-align: left; animation: rise .3s cubic-bezier(.2, .9, .3, 1) both; }
+.passbox.wide { width: min(94vw, 580px); }
+.passbox.warnbox { border-color: rgba(255, 143, 132, .45); }
+.phead { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.phead h2 { flex: 1; margin: 0; font: 700 24px/1.15 var(--serif); color: var(--gold2); }
+.pclose { flex: none; align-self: flex-start; width: 32px; height: 32px; padding: 0; border-radius: 50%; border: 1px solid var(--line); background: rgba(255, 255, 255, .06); color: var(--muted); font-size: 15px; line-height: 1; display: grid; place-items: center; }
+.pclose:hover, .pclose:focus-visible { background: rgba(255, 255, 255, .18); color: var(--text); outline: none; }
+.passbox .pq { margin: 0 0 8px; display: flex; gap: 8px; align-items: baseline; font: 700 12px var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--gold2); }
+.passbox .pq small { color: var(--muted); letter-spacing: 0; font-size: 12px; }
+.passbox .pnote { margin: 0; font-size: 13.5px; line-height: 1.45; color: var(--muted); }
+.passbox .pnote.small { font-size: 12.5px; }
+.psec { display: grid; gap: 8px; }
+.psec .pq { margin: 0; }
+.phint { margin: 0; padding: 8px 12px; border-radius: 10px; border-left: 3px solid var(--gold); background: rgba(232, 185, 90, .10); color: #ffeab6; font-size: 13px; line-height: 1.4; }
+.passbox :focus-visible { outline: 2px solid var(--gold2); outline-offset: 2px; }
+/* Die vier Wörter: einzeln, nummeriert, groß – leicht abzuschreiben */
+.passwords { counter-reset: pw; padding: 14px 8px 10px; border-radius: 14px; border: 1px dashed rgba(232, 185, 90, .45); background: rgba(0, 0, 0, .28); text-align: center; line-height: 2.5; }
+.passwords .pw { counter-increment: pw; position: relative; display: inline-block; margin: 0 3px; padding: 3px 12px 4px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255, 255, 255, .06); font: 700 21px/1.3 var(--serif); letter-spacing: .03em; color: #fff2c0; }
+.passwords .pw::before { content: counter(pw); position: absolute; top: -8px; left: -7px; width: 17px; height: 17px; border-radius: 50%; background: var(--gold); color: #2a1a05; font: 700 10px/17px var(--sans); text-align: center; }
+.passwords.big .pw { font-size: 24px; }
+.pfield { display: grid; gap: 8px; }
+.passin { width: 100%; box-sizing: border-box; font: 600 18px var(--sans); letter-spacing: .06em; padding: 11px 14px; border-radius: 12px; }
 .pact { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
-.pact.column { flex-direction: column; }
-.passid { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 14px; background: rgba(255, 255, 255, .05); text-align: left; }
-.passid .pidav { width: 54px; height: 54px; flex: none; border-radius: 50%; border: 3px solid var(--pc, #8a93a6); overflow: hidden; background: #1b2b4a; }
+.passbox .pact .btn { flex: 1 1 0; min-width: max-content; }
+.passbox .pact.end { justify-content: flex-end; } .passbox .pact.end .btn, .passbox .pact.start .btn { flex: 0 1 auto; }
+.passbox .pact.start { justify-content: flex-start; }
+/* Entfernen: abgesetzt am Fuß, nicht gleichrangig neben den harmlosen Aktionen */
+.pfoot { display: flex; justify-content: flex-end; padding-top: 12px; border-top: 1px solid var(--line); }
+.pdanger { border: 0; background: none; padding: 4px 2px; color: #ff9f94; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(255, 143, 132, .45); }
+.pdanger:hover, .pdanger:focus-visible { color: #ffd2cc; text-decoration-color: currentColor; }
+/* Kopf mit Avatar und Name */
+.passid { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; text-align: left; }
+.passid .pidav { width: 58px; height: 58px; flex: none; border-radius: 50%; border: 3px solid var(--pc, #8a93a6); box-shadow: 0 0 0 2px rgba(255, 255, 255, .16), 0 5px 14px rgba(0, 0, 0, .45); overflow: hidden; background: #1b2b4a; }
 .passid .pidav img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.passid b { display: block; font: 700 18px var(--serif); }
-.passid small { color: var(--muted); font-size: 12px; }
-.passid small a { color: var(--gold2, #f8dc92); text-decoration: underline; text-underline-offset: 2px; }
-.plist { display: grid; gap: 8px; max-height: 46vh; overflow: auto; }
-.prow { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 10px 12px; border-radius: 12px; background: rgba(255, 255, 255, .05); }
-.prow b { display: block; }
-.prow .psub { display: block; font-size: 12.5px; color: var(--muted); }
-.prow.end { cursor: pointer; } .prow.end:hover { background: rgba(255, 255, 255, .1); }
-.passbox.wide { max-width: min(94vw, 560px); }
+.passid .pidtx { min-width: 0; }
+.passid b { display: block; font: 700 22px/1.15 var(--serif); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.passid small { color: var(--muted); font-size: 12.5px; }
+.passid small a { color: var(--gold2); text-decoration: underline; text-underline-offset: 2px; }
+/* Partienliste: offene oben mit Fortsetzen, beendete kompakt darunter */
+.plist { display: grid; gap: 16px; max-height: min(56vh, 520px); overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; margin: 0 -6px; padding: 2px 6px; }
+.pgroup { display: grid; gap: 6px; }
+.pgroup .pq { margin: 0 0 2px; }
+.prow { display: flex; gap: 12px; align-items: center; width: 100%; padding: 10px 12px; border-radius: 14px; border: 1px solid rgba(255, 255, 255, .08); background: rgba(255, 255, 255, .05); color: inherit; font: inherit; text-align: left; }
+.prow .pmain { flex: 1; min-width: 0; display: block; }
+.prow b { display: block; font: 700 16px/1.25 var(--serif); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prow .psub { display: block; margin-top: 1px; font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prow.open { border-left: 4px solid #56c4a0; background: rgba(86, 196, 160, .08); }
+.prow.open.paused { border-left-color: #b48ae6; background: rgba(145, 80, 204, .10); }
+.prow.open .btn { flex: none; }
+.ptag { display: inline-block; margin-bottom: 3px; padding: 1px 7px; border-radius: 6px; font: 700 11px/1.4 var(--sans); letter-spacing: .03em; }
+.ptag.run { color: #04200f; background: #6fe3a0; }
+.ptag.paused { color: #e6d4ff; background: rgba(145, 80, 204, .4); }
+.ptag.here { color: #8fe3c6; border: 1px solid rgba(143, 227, 198, .55); }
+.prow.end { padding: 8px 12px; gap: 10px; background: rgba(255, 255, 255, .03); cursor: pointer; transition: background .12s, border-color .12s; }
+.prow.end:hover, .prow.end:focus-visible { background: rgba(255, 255, 255, .09); border-color: var(--line); outline: none; }
+.prow.end b { font-size: 15px; } .prow.end b.win { color: var(--gold2); }
+.prow .pvp { color: var(--muted); font: 400 13px var(--sans); }
+.pdate { flex: none; width: 46px; display: grid; justify-items: center; line-height: 1.1; padding-right: 10px; border-right: 1px solid var(--line); }
+.pdate b { font: 700 14px var(--sans); } .pdate small { font-size: 11px; color: var(--muted); }
+.pchev { flex: none; color: var(--muted); font-size: 22px; line-height: 1; }
+.pempty { margin: 0; padding: 22px 14px; border-radius: 14px; border: 1px dashed var(--line); text-align: center; color: var(--muted); font: italic 15px/1.45 var(--serif); }
 .passbox .pregeln { display: grid; gap: 6px; max-height: 30vh; overflow: auto; }
 .passbox h4 { margin: 0; font: 700 12px var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
 .passbox .rank { margin: 0; }
 .passbox .rank li { padding: 4px 10px; } .passbox .rank .nm { font-size: 15px; } .passbox .rank b { font-size: 16px; }
+@media (max-width: 480px) {
+  .passbox { padding: 16px 14px 18px; gap: 12px; }
+  .passwords .pw { font-size: 19px; padding: 3px 9px; } .passwords.big .pw { font-size: 21px; }
+  .passid .pidav { width: 48px; height: 48px; } .passid b { font-size: 19px; }
+}
 .lb-links { display: flex; gap: 6px; align-items: center; margin: -4px 0 6px; font-size: 13px; }
 
 /* ================= Wischen: Karte (links) ⇄ Controller-Konsole (rechts) =================

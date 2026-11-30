@@ -170,7 +170,7 @@ die vier Kartenwelten und die Detailvergrößerung der Felder liefert `tests/bro
   laufenden und beendeten Partien – auch auf einem neuen Gerät oder nach dem Löschen der Browserdaten. Laufende Partien mit
   eigenem Platz zeigt die Startseite direkt als „Fortsetzen“; pausierte Partien erreichst du weiterhin über „Meine Partien“. Ist der Pass
   gebunden, steht auf der Anmeldung und in den Passansichten oben ein Kopf mit Avatar, Name, „Spielerpass aktiv“ und Farbe;
-  darunter führen „Meine Partien“ und „Mein Spielerpass“ weiter. Die Farbpalette erscheint nur, wenn ein anderer Mensch die
+  darunter führen „Meine Partien“ (oben offene Partien mit „Fortsetzen“, darunter die beendeten) und „Mein Spielerpass“ weiter. Die Farbpalette erscheint nur, wenn ein anderer Mensch die
   Farbe belegt. Der Pass bleibt auf dem Gerät; an den Server geht nur eine daraus abgeleitete, servergebundene Kennung.
   Behandle die Wörter wie ein Passwort und notiere sie dir, bevor du eine Partie pausierst: Verliert der Browser seine
   Daten, kommt sonst niemand mehr an die Partie. Ein Pass samt seinen Partien wird nach 30 Tagen ohne Zugriff gelöscht.
@@ -179,6 +179,12 @@ die vier Kartenwelten und die Detailvergrößerung der Felder liefert `tests/bro
   wird sie pausiert (bis zu 30 Tage) statt abgeräumt und lässt sich unter „Meine Partien“ fortsetzen. Fehlt einem
   Mitspieler der Pass, wird die Partie wie bisher abgeräumt. Beim Verlassen erinnert die Rückfrage daran, den Pass zu
   notieren.
+- **Verwaltung:** Freigeschaltete Spielerpässe sehen im Spielerpass-Fenster den Eintrag „Verwaltung“. Die Seite zeigt alle
+  Partien (Lobby, laufend, pausiert), alle Abschlussberichte und alle Spielerpässe des Servers und kann jedes davon nach einer
+  Rückfrage löschen. Freigeschaltet wird mit dem Hilfsprogramm `admin`, das aus den vier Wörtern und der Server-Kennung die
+  Personen-ID berechnet; der Pass selbst wird nicht gespeichert:
+  `DATA_DIR=… rust/target/release/admin hinzu "<vier Wörter>" [Notiz]` (im Container: `podman exec handelsinseln /app/admin hinzu "…"`),
+  `admin liste`, `admin entfernen "<vier Wörter>"`. Wirkt sofort, ohne Neustart.
 
 ## Spielen
 

@@ -11,12 +11,15 @@ COPY rust/Cargo.toml rust/Cargo.lock ./
 COPY rust/src ./src
 # Statisches Linken nur für das Endprogramm (proc-macros der Abhängigkeiten bleiben dynamisch).
 RUN cargo rustc --release --locked --bin handelsinseln -- -C target-feature=+crt-static \
+ && cargo rustc --release --locked --bin admin -- -C target-feature=+crt-static \
  && mkdir -p /empty
 
 FROM --platform=linux/arm64 scratch
 ARG APP_VERSION=
 WORKDIR /app
 COPY --from=build /src/target/release/handelsinseln /app/handelsinseln
+# Hilfsprogramm für die Verwaltung: podman exec <container> /app/admin hinzu "<vier Wörter>"
+COPY --from=build /src/target/release/admin /app/admin
 COPY package.json /app/package.json
 COPY public /app/public
 COPY shared /app/shared

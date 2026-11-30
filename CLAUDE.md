@@ -25,6 +25,7 @@ npm run test:schnell         # Rust-Regeltests, API und TLS (ohne Browser) – n
 podman build -f Containerfile.pi -t localhost/handelsinseln:latest .   # Raspberry Pi 64-bit (aarch64)
 node scripts/rohstoffe.js <Name>   # Testhilfe: Spieler bekommt je 20 Rohstoffe (beendet den Server mit DATA_DIR)
 rust/target/release/spiele [--alle]   # Übersicht: Lobby, laufende, pausierte und beendete Partien (DATA_DIR, nur lesend)
+rust/target/release/admin hinzu "<vier Wörter>"   # Spielerpass für die Verwaltung (/verwaltung.html) freischalten (DATA_DIR; liste, entfernen)
 rust/target/release/arena --partien 600 --spieler baumeister,haendler,ritter   # Bot-Arena: Siegquoten ohne Server (--help)
 ```
 
@@ -74,6 +75,8 @@ GitHub-Release). Pusht nie. Deploy der eigenen Installation ist betreiberspezifi
   Abschlussbericht; der Pass selbst bleibt im Browser. Eine laufende Partie pausiert beim Verlassen, wenn alle
   menschlichen Plätze einen Pass haben (`hub::darf_pausieren`, `PAUSE_MS`, Standard 7 Tage); sonst wird sie abgeräumt.
   `POST /api/person/resume` holt den Platz samt neuem Token zurück. Konzept: `IDENTITAET.md`.
+- `rust/src/admin.rs` – Verwaltung (`/api/admin`, `/api/admin/loeschen`, Seite `public/verwaltung.html`): Zugang nur für
+  Personen-IDs in `DATA_DIR/admins.json`, gepflegt vom Hilfsprogramm `rust/src/bin/admin.rs`.
 
 Client (`public/`, klassische Skripte ohne Module, über `window` verbunden): `app.js` ist der Kern (Zustand, SSE, SVG-Brett
 mit Diff-Rendering, HUD); `lobby.js`, `table.js` (Digitaler Spieltisch/Zuschauer-Anzeige, SSE-Event `table`), `trade.js`,
