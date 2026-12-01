@@ -177,10 +177,12 @@
     ].filter(Boolean).join(' · ');
     const marken = (p.du ? '<span class="vw-tag du">Du</span>' : '') + (p.admin ? '<span class="vw-tag admin">Verwaltung</span>' : '');
     const geschuetzt = p.admin || p.du;
-    return '<article class="vw-row" data-art="pass">' +
+    return '<article class="vw-row vw-pass" data-art="pass">' + passAv(p) +
       '<div class="vw-main">' +
-      '<div class="vw-title"><span class="vw-key" aria-hidden="true">' + KEY + '</span><b class="vw-mono" title="Gekürzte Personen-ID">' + esc(p.id) + '</b>' + marken + '</div>' +
-      '<div class="vw-meta">' + ((p.namen || []).length ? 'als ' + p.namen.map(esc).join(', ') + ' · ' : '') + fakten + '</div>' +
+      '<div class="vw-title">' + passName(p) + marken + '</div>' +
+      '<div class="vw-meta"><span class="vw-pid"><span class="vw-key" aria-hidden="true">' + KEY + '</span><span class="vw-mono" title="Gekürzte Personen-ID">' + esc(p.id) + '</span></span>' +
+      ((p.namen || []).length ? ' · als ' + p.namen.map(esc).join(', ') : '') + '</div>' +
+      '<div class="vw-meta">' + fakten + '</div>' +
       '<div class="vw-nums">' + zahlen + '</div>' +
       '</div>' +
       (geschuetzt ? '<span class="vw-lock" title="Pässe der Verwaltung lassen sich nur mit dem Hilfsprogramm entfernen.">nur Hilfsprogramm</span>'
@@ -189,6 +191,13 @@
       '</article>';
   }
 
+  // Avatar mit Farbring (wie .vw-pl, nur groß); ohne Bild die Initiale, ohne Namen das Schlüssel-Symbol.
+  function passAv(p, klein) {
+    const inhalt = p.avatar ? '<img src="/img/av/' + encodeURIComponent(p.avatar) + '.webp" alt="" loading="lazy" draggable="false">'
+      : p.name ? esc([...p.name.trim()][0] || '').toUpperCase() : KEY;
+    return '<span class="vw-av' + (klein ? ' klein' : '') + '" style="--pc:' + (COL[p.color] || '#8a93a6') + '" aria-hidden="true">' + inhalt + '</span>';
+  }
+  const passName = (p) => (p.name ? '<b class="vw-pname">' + esc(p.name) + '</b>' : '<b class="vw-pname unb" title="Personen-ID ' + esc(p.id) + '">Unbekannt</b>');
   const KEY = '<svg viewBox="0 0 24 24" width="16" height="16"><circle cx="8" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12,12 H21 M18,12 V15 M15,12 V14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
   const MERGE = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M5,5 C5,12 12,12 12,16 V20 M19,5 C19,12 12,12 12,16 M9,17 L12,20 L15,17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const BIN = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M4,7 H20 M9,7 V4.5 H15 V7 M6.5,7 L7.5,20 H16.5 L17.5,7 M10,11 V16 M14,11 V16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -208,7 +217,7 @@
   const SUCHTEXT = {
     partien: (p) => [p.name, p.id, p.host, VNAME[p.variant], ART_TXT[partieArt(p)], ...(p.players || []).map((q) => q.name)],
     berichte: (b) => [b.game, b.winner, b.reason, ERG_TXT[b.result], VNAME[b.variant], b.endedAt && datum(b.endedAt), ...(b.players || []).map((q) => q.name)],
-    passe: (p) => [p.id, ...(p.namen || [])],
+    passe: (p) => [p.id, p.name, ...(p.namen || [])],
   };
   function liste(tab) {
     const d = st.data || {};
@@ -322,8 +331,8 @@
     const offen = alt.laufend + alt.pausiert, als = (alt.namen || []).length ? ' (als ' + alt.namen.join(', ') + ')' : '';
     const zeile = (p) => {
       const n = [p.laufend + p.pausiert ? plural(p.laufend + p.pausiert, 'offene', 'offene') : '', p.beendet ? p.beendet + ' beendet' : ''].filter(Boolean).join(', ');
-      return '<label class="vw-ziel"><input type="radio" name="vwZiel" value="' + esc(p.id) + '"' + (p.id === vor ? ' checked' : '') + '>' +
-        '<span><b class="vw-mono">' + esc(p.id) + '</b>' + (p.du ? '<span class="vw-tag du">Du</span>' : '') + (p.admin ? '<span class="vw-tag admin">Verwaltung</span>' : '') +
+      return '<label class="vw-ziel"><input type="radio" name="vwZiel" value="' + esc(p.id) + '"' + (p.id === vor ? ' checked' : '') + '>' + passAv(p, true) +
+        '<span>' + passName(p) + '<b class="vw-mono">' + esc(p.id) + '</b>' + (p.du ? '<span class="vw-tag du">Du</span>' : '') + (p.admin ? '<span class="vw-tag admin">Verwaltung</span>' : '') +
         (gleich(p) ? '<span class="vw-tag gleich">gleicher Name</span>' : '') +
         '<small>' + esc([(p.namen || []).length ? 'als ' + p.namen.join(', ') : '', n || 'keine Partien', p.zuletzt != null ? 'zuletzt ' + rel(p.zuletzt) : ''].filter(Boolean).join(' · ')) + '</small></span></label>';
     };

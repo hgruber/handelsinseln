@@ -14,6 +14,8 @@ Abweichungen vom ursprünglichen Entwurf, die beim Bauen sinnvoll waren:
   Token je Platz vorsieht.
 - Es gibt **keine `personen/<id>.json`**: Die Zuordnung liegt am Platz (`Player.personId`)
   und im Abschlussbericht `partien.jsonl`, also an den Stellen, die es ohnehin gibt.
+  `DATA_DIR/personen.json` hält je Personen-ID nur Erstanlage, letzten Zugriff und das
+  Profil, das der Browser mitschickt (Name, Lieblingsfarbe, Avatar; für die Verwaltung).
 - Der Pass sind vier Wörter aus einer 256er-Liste (32 Bit, `shared/woerter.js`); die
   Personen-ID wird im Browser per WebCrypto berechnet (HTTPS oder localhost), mit
   Mengenbegrenzung auf die Einlösung.

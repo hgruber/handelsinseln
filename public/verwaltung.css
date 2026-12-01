@@ -69,6 +69,21 @@ a.btn { display: inline-block; text-decoration: none; }
 .vw-pl em { font: 700 10px var(--sans); font-style: normal; color: #0d1830; background: #8fd0ff; border-radius: 999px; padding: 0 5px; }
 .vw-pl.left { opacity: .5; } .vw-pl.left > span { text-decoration: line-through; }
 .vw-pl.off > img { filter: grayscale(.8); }
+/* Spielerpass: großer Avatar mit Farbring, Name dominant, Personen-ID und Fakten darunter */
+.vw-pass { --pc: #8a93a6; }
+.vw-av { flex: none; width: 58px; height: 58px; border-radius: 50%; border: 3px solid var(--pc); display: grid; place-items: center; overflow: hidden;
+  background: radial-gradient(circle at 32% 28%, color-mix(in srgb, var(--pc) 45%, #2a3d62), #13213b 75%);
+  box-shadow: 0 0 0 2px rgba(7, 16, 31, .85), 0 0 14px color-mix(in srgb, var(--pc) 40%, transparent);
+  color: #fff; font: 700 24px/1 var(--serif); text-shadow: 0 1px 2px rgba(0, 0, 0, .6); }
+.vw-av img { width: 100%; height: 100%; object-fit: cover; }
+.vw-av svg { width: 26px; height: 26px; color: var(--gold); }
+.vw-av.klein { width: 34px; height: 34px; border-width: 2px; font-size: 15px; box-shadow: none; }
+.vw-av.klein svg { width: 16px; height: 16px; }
+.vw-pname { font: 700 19px/1.2 var(--serif); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.vw-pname.unb { color: var(--muted); font-style: italic; font-weight: 600; }
+.vw-pid { display: inline-flex; align-items: center; gap: 4px; color: var(--gold2); font-size: 12.5px; vertical-align: -2px; }
+.vw-pid .vw-key svg { width: 14px; height: 14px; }
+.vw-pass .vw-main { gap: 4px; }
 .vw-vp { color: var(--gold2); font: 700 14px var(--serif); }
 .vw-nums { display: flex; flex-wrap: wrap; gap: 6px; }
 .vw-num { font-size: 12.5px; padding: 2px 8px; border-radius: 999px; background: rgba(255, 255, 255, .06); color: #cfdbef; }
@@ -94,6 +109,8 @@ a.btn { display: inline-block; text-decoration: none; }
 .vw-ziel { display: flex; align-items: flex-start; gap: 10px; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--line); cursor: pointer; }
 .vw-ziel:has(input:checked) { border-color: var(--gold2); background: rgba(255, 255, 255, .06); }
 .vw-ziel input { margin-top: 3px; accent-color: var(--gold2); }
+.vw-ziel .vw-pname { font-size: 16px; }
+.vw-ziel b.vw-mono { color: var(--gold2); font-size: 12.5px; font-weight: 600; }
 .vw-ziel > span { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
 .vw-ziel small { flex-basis: 100%; color: var(--muted); font-size: 12.5px; }
 .vw-tag.gleich { background: rgba(120, 190, 140, .22); color: #bfe8c8; }
@@ -109,4 +126,9 @@ a.btn { display: inline-block; text-decoration: none; }
   .vw-row { flex-direction: column; align-items: stretch; gap: 8px; padding: 11px 12px; }
   .vw-del, .vw-lock, .vw-acts { align-self: flex-end; }
   .vw-when { margin-left: 0; width: 100%; }
+  /* Pass: Avatar bleibt links neben Name und Fakten, Knöpfe darunter rechts */
+  .vw-row.vw-pass { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; align-items: start; }
+  .vw-pass > .vw-acts, .vw-pass > .vw-lock { grid-column: 1 / -1; justify-self: end; }
+  .vw-av { width: 48px; height: 48px; font-size: 20px; }
+  .vw-pname { font-size: 17.5px; }
 }

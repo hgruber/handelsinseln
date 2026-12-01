@@ -713,6 +713,15 @@ async function testVerwaltung() {
     assert.ok(pass && pass.id.length === 12 && pass.laufend === 1 && pass.beendet === 1, 'Pass gekürzt mit Partien');
     assert.ok(!JSON.stringify(u).includes(fremd), 'volle fremde Personen-ID bleibt beim Server');
 
+    // Profil am Pass: Der Browser meldet Name, Lieblingsfarbe und Avatar; es geht vor dem Platz (rot).
+    await T.post('/api/person/link', { token: j.token, personId: fremd, profil: { name: ' Gast  Neu ', color: 'gruen', avatar: 'eule' } });
+    await T.post('/api/person', { personId: fremd, profil: { name: '', color: 'lila', avatar: '../x' } });
+    u = await T.post('/api/admin', { personId: adm });
+    const prof = u.passe.find((p) => p.id === pass.id);
+    assert.deepEqual([prof.name, prof.color, prof.avatar], ['Gast Neu', 'gruen', 'eule'], 'Profil gespeichert, Ungültiges ignoriert');
+    const reg = JSON.parse(fs.readFileSync(path.join(T.dataDir, 'personen.json'), 'utf8'))[fremd];
+    assert.equal(reg.color, 'gruen', 'Profil steht in personen.json');
+
     // Zusammenlegen: Partie und Bericht des alten Passes gehen auf den neuen über.
     const neu = pid('fuenf sechs sieben acht');
     const j2 = await T.post('/api/join', { name: 'Gast', color: 'blau', create: true });

@@ -59,11 +59,40 @@ pub struct Inner {
     pub stun: Option<String>,
     pub https_port: Option<u16>,
     pub server_id: String,
-    /// Spielerpässe: Personen-ID → (Erstanlage, letzter Zugriff) in ms.
-    pub personen: HashMap<String, (i64, i64)>,
+    /// Spielerpässe: Personen-ID → Erstanlage, letzter Zugriff (ms) und Profil.
+    pub personen: HashMap<String, Person>,
     /// Aufbewahrung nach dem letzten Zugriff (Standard 30 Tage) und Mindestalter (Standard 24 h).
     pub pass_ms: i64,
     pub pass_min_ms: i64,
+}
+
+/// Eintrag im Pass-Register. Das Profil (Name, Lieblingsfarbe, Avatar) meldet der Browser mit.
+#[derive(Clone, Default)]
+pub struct Person {
+    pub erst: i64,
+    pub zuletzt: i64,
+    pub name: Option<String>,
+    pub color: Option<String>,
+    pub avatar: Option<String>,
+}
+
+impl Person {
+    /// Profil aus einer Anfrage (`profil: {name, color, avatar}`) übernehmen; ungültige Felder bleiben unverändert.
+    fn profil_setzen(&mut self, v: &Value) {
+        let feld = |k: &str| v.get(k).and_then(|x| x.as_str());
+        if let Some(n) = feld("name") {
+            let n = n.split_whitespace().collect::<Vec<_>>().join(" ");
+            if (1..=16).contains(&n.chars().count()) {
+                self.name = Some(n);
+            }
+        }
+        if let Some(c) = feld("color").filter(|c| crate::rules::COLORS.contains(c)) {
+            self.color = Some(c.to_string());
+        }
+        if let Some(a) = feld("avatar").filter(|a| crate::avatars::HUMAN_IDS.contains(a)) {
+            self.avatar = Some(a.to_string());
+        }
+    }
 }
 
 #[derive(Clone)]
@@ -105,11 +134,14 @@ impl Inner {
     pub(crate) fn mark_dirty(&mut self) {
         self.dirty_since = Some(now_ms());
     }
-    /// Zugriff auf einen Spielerpass vermerken (Grundlage der 30-Tage-Aufräumung).
-    fn person_seen(&mut self, id: &str) {
+    /// Zugriff auf einen Spielerpass vermerken (Grundlage der 30-Tage-Aufräumung), Profil aktualisieren.
+    fn person_seen(&mut self, id: &str, profil: Option<&Value>) {
         let now = now_ms();
-        let e = self.personen.entry(id.to_string()).or_insert((now, now));
-        e.1 = now;
+        let e = self.personen.entry(id.to_string()).or_insert(Person { erst: now, ..Default::default() });
+        e.zuletzt = now;
+        if let Some(v) = profil {
+            e.profil_setzen(v);
+        }
         self.save_personen();
     }
     fn save_personen(&self) {
@@ -117,8 +149,11 @@ impl Inner {
             return;
         }
         let mut o = serde_json::Map::new();
-        for (id, (erst, zuletzt)) in &self.personen {
-            o.insert(id.clone(), json!({"erst": erst, "zuletzt": zuletzt}));
+        for (id, p) in &self.personen {
+            o.insert(
+                id.clone(),
+                json!({"erst": p.erst, "zuletzt": p.zuletzt, "name": p.name, "color": p.color, "avatar": p.avatar}),
+            );
         }
         if let Err(e) = std::fs::create_dir_all(&self.data_dir) {
             log::error("speichern_fehler", &[("fehler", e.to_string())]);
@@ -371,7 +406,7 @@ fn report(room: &Room, reason: Option<&str>, version: &str, data_dir: &Path, no_
         .iter()
         .map(|p| {
             json!({
-                "name": p.name, "color": p.color, "kind": kind_of(p),
+                "name": p.name, "color": p.color, "avatar": p.avatar, "kind": kind_of(p),
                 "vp": g.vp(p.id) + g.hidden_vp(p.id) as i64,
                 "left": p.left, "vanished": p.vanished,
                 "personId": p.person_id,
@@ -702,7 +737,7 @@ fn handle_post<W: Write>(app: &App, stream: &mut W, req: &Request, path: &str) -
         partien.extend(archiv_partien(&inner.data_dir, &id));
         // Nur Pässe mit Partien werden aufbewahrt – fremde IDs füllen das Register nicht.
         if !partien.is_empty() {
-            inner.person_seen(&id);
+            inner.person_seen(&id, b.get("profil"));
         }
         log::info("person_partien", &[("laufend", laufend.to_string()), ("gesamt", partien.len().to_string())]);
         let admin = crate::admin::ist_admin(&inner.data_dir, &id);
@@ -725,7 +760,7 @@ fn handle_post<W: Write>(app: &App, stream: &mut W, req: &Request, path: &str) -
             }
         }
         if verknuepft {
-            inner.person_seen(&id);
+            inner.person_seen(&id, b.get("profil"));
         }
         inner.mark_dirty();
         http::send_json(stream, 200, &json!({"ok": true}))
@@ -777,7 +812,7 @@ fn handle_post<W: Write>(app: &App, stream: &mut W, req: &Request, path: &str) -
         }
         match out {
             Some((tok, pid)) => {
-                inner.person_seen(&id);
+                inner.person_seen(&id, b.get("profil"));
                 if let Some(room) = inner.hub.rooms.get_mut(&rid) {
                     table_offer::cancel_if_stale(room);
                 }
@@ -794,8 +829,8 @@ fn handle_post<W: Write>(app: &App, stream: &mut W, req: &Request, path: &str) -
     }
 }
 
-/// Aufbewahrte Spielerpässe aus `personen.json` (Personen-ID → Erstanlage, letzter Zugriff).
-fn load_personen(data_dir: &Path) -> HashMap<String, (i64, i64)> {
+/// Aufbewahrte Spielerpässe aus `personen.json` (Personen-ID → Erstanlage, letzter Zugriff, Profil).
+fn load_personen(data_dir: &Path) -> HashMap<String, Person> {
     let mut out = HashMap::new();
     let s = match std::fs::read_to_string(data_dir.join("personen.json")) {
         Ok(s) => s,
@@ -812,7 +847,9 @@ fn load_personen(data_dir: &Path) -> HashMap<String, (i64, i64)> {
             }
             let erst = x.get("erst").and_then(|v| v.as_i64()).unwrap_or(0);
             let zuletzt = x.get("zuletzt").and_then(|v| v.as_i64()).unwrap_or(erst);
-            out.insert(id.clone(), (erst, zuletzt));
+            let mut p = Person { erst, zuletzt, ..Default::default() };
+            p.profil_setzen(x);
+            out.insert(id.clone(), p);
         }
     }
     out
@@ -825,9 +862,7 @@ fn passe_aufraeumen(inner: &mut Inner) {
     let abgelaufen: Vec<String> = inner
         .personen
         .iter()
-        .filter(|(_, (erst, zuletzt))| {
-            now.saturating_sub(*zuletzt) >= inner.pass_ms && now.saturating_sub(*erst) >= inner.pass_min_ms
-        })
+        .filter(|(_, p)| now.saturating_sub(p.zuletzt) >= inner.pass_ms && now.saturating_sub(p.erst) >= inner.pass_min_ms)
         .map(|(id, _)| id.clone())
         .collect();
     if abgelaufen.is_empty() {
@@ -952,10 +987,13 @@ fn archiv_plaetze_aendern(
 /// Abschlussberichten gehören danach `nach`; `von` verschwindet aus dem Register, seine Aufbewahrung
 /// geht auf `nach` über (früheste Anlage, letzter Zugriff). Liefert (Plätze, Berichte).
 pub(crate) fn passe_zusammenlegen(inner: &mut Inner, von: &str, nach: &str) -> (usize, usize) {
-    if let Some((erst, zuletzt)) = inner.personen.remove(von) {
-        let e = inner.personen.entry(nach.to_string()).or_insert((erst, zuletzt));
-        e.0 = e.0.min(erst);
-        e.1 = e.1.max(zuletzt);
+    if let Some(alt) = inner.personen.remove(von) {
+        let e = inner.personen.entry(nach.to_string()).or_insert_with(|| alt.clone());
+        e.erst = e.erst.min(alt.erst);
+        e.zuletzt = e.zuletzt.max(alt.zuletzt);
+        e.name = e.name.take().or(alt.name);
+        e.color = e.color.take().or(alt.color);
+        e.avatar = e.avatar.take().or(alt.avatar);
         inner.save_personen();
     }
     let mut plaetze = 0;

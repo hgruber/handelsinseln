@@ -203,10 +203,8 @@ fn uebersicht(inner: &Inner, ich: &str) -> Value {
     let passe: Vec<Value> = bekannte_passe(inner, &archiv)
         .iter()
         .map(|id| {
-            let (erst, zuletzt) = match inner.personen.get(id) {
-                Some((e, z)) => (Some(*e), Some(*z)),
-                None => (None, None),
-            };
+            let reg = inner.personen.get(id);
+            let (erst, zuletzt) = (reg.map(|p| p.erst), reg.map(|p| p.zuletzt));
             let mut namen: Vec<String> = Vec::new();
             let mut laufend = 0;
             let mut pausiert = 0;
@@ -222,6 +220,54 @@ fn uebersicht(inner: &Inner, ich: &str) -> Value {
                     }
                 }
             }
+            // Profil für die Liste: Name und Avatar vom jüngsten Platz, Farbe = am häufigsten gespielte.
+            // Laufende Partien zählen als jünger als jeder Abschlussbericht.
+            let mut farben: Vec<(String, usize)> = Vec::new();
+            let mut zaehle = |c: &str| match farben.iter_mut().find(|(f, _)| f == c) {
+                Some(x) => x.1 += 1,
+                None => farben.push((c.to_string(), 1)),
+            };
+            let mut profil_name: Option<String> = None;
+            let mut profil_avatar: Option<String> = None;
+            let mut juengste_farbe: Option<String> = None;
+            let mut raeume: Vec<_> = inner.hub.rooms.values().collect();
+            raeume.sort_by_key(|r| std::cmp::Reverse(r.created_at));
+            for room in &raeume {
+                for p in room.game.S.players.iter().filter(|p| p.person_hat(id)) {
+                    zaehle(&p.color);
+                    profil_name.get_or_insert_with(|| p.name.clone());
+                    juengste_farbe.get_or_insert_with(|| p.color.clone());
+                    if profil_avatar.is_none() && !p.avatar.is_empty() {
+                        profil_avatar = Some(p.avatar.clone());
+                    }
+                }
+            }
+            for v in archiv.iter().rev() {
+                for p in v.get("players").and_then(|x| x.as_array()).into_iter().flatten() {
+                    if bericht_person(p, id) {
+                        if let Some(c) = p.get("color").and_then(|x| x.as_str()) {
+                            zaehle(c);
+                            juengste_farbe.get_or_insert_with(|| c.to_string());
+                        }
+                        if profil_name.is_none() {
+                            profil_name = p.get("name").and_then(|x| x.as_str()).map(|s| s.to_string());
+                        }
+                        if profil_avatar.is_none() {
+                            profil_avatar = p.get("avatar").and_then(|x| x.as_str()).filter(|s| !s.is_empty()).map(|s| s.to_string());
+                        }
+                    }
+                }
+            }
+            // Das gespeicherte Profil des Passes geht vor; abgeleitet wird nur, was dort fehlt (ältere Pässe).
+            if let Some(r) = reg {
+                profil_name = r.name.clone().or(profil_name);
+                profil_avatar = r.avatar.clone().or(profil_avatar);
+            }
+            let max = farben.iter().map(|(_, n)| *n).max().unwrap_or(0);
+            let farbe = reg.and_then(|r| r.color.clone()).or_else(|| match &juengste_farbe {
+                Some(j) if farben.iter().any(|(f, n)| f == j && *n == max) => Some(j.clone()),
+                _ => farben.iter().find(|(_, n)| *n == max).map(|(f, _)| f.clone()),
+            });
             let mut beendet = 0;
             for v in &archiv {
                 for p in v.get("players").and_then(|x| x.as_array()).into_iter().flatten() {
@@ -238,6 +284,7 @@ fn uebersicht(inner: &Inner, ich: &str) -> Value {
             json!({
                 "id": kurz(id), "erst": erst, "zuletzt": zuletzt,
                 "bis": zuletzt.map(|z| z + inner.pass_ms),
+                "name": profil_name, "color": farbe, "avatar": profil_avatar,
                 "namen": namen, "laufend": laufend, "pausiert": pausiert, "beendet": beendet,
                 "admin": ist_adm(id), "du": id == ich,
             })

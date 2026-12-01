@@ -81,13 +81,17 @@
     return Array.from(new Uint8Array(sig), (b) => b.toString(16).padStart(2, '0')).join('');
   }
 
+  // Name, Lieblingsfarbe und Avatar aus diesem Browser; der Server hält sie am Pass (Verwaltung).
+  const lies = (k) => { try { return localStorage.getItem('handelsinseln.' + k) || ''; } catch (e) { return ''; } };
+  const profil = () => ({ name: lies('name'), color: lies('color'), avatar: lies('avatar') });
+
   // Die laufende Partie mit dem Pass verknüpfen (damit „Meine Partien“ sie findet).
   async function link() {
     const pass = ensurePass();
     if (!pass || !C.token()) return;
     const id = await personId(pass);
     if (!id) return;
-    const r = await C.post('/api/person/link', { token: C.token(), personId: id });
+    const r = await C.post('/api/person/link', { token: C.token(), personId: id, profil: profil() });
     if (r && r.error) console.warn('Spielerpass nicht verknüpft:', r.error);
   }
 
@@ -252,7 +256,7 @@
     if (!pass) return [];
     const id = await personId(pass);
     if (!id) return [];
-    const r = await C.post('/api/person', { personId: id });
+    const r = await C.post('/api/person', { personId: id, profil: profil() });
     if (!r || r.error) return [];
     return (r.partien || []).filter((p) => p.running);
   }
@@ -265,16 +269,14 @@
     if (!pass) return { error: 'Kein Spielerpass vorhanden.' };
     const id = await personId(pass);
     if (!id) return { error: 'Der Spielerpass braucht HTTPS oder localhost.' };
-    const r = await C.post('/api/person/resume', { personId: id, game: p.game });
+    const r = await C.post('/api/person/resume', { personId: id, game: p.game, profil: profil() });
     if (r && r.error) return r;
     return { token: r.token, game: r.game };
   }
 
   // Kopf von „Meine Partien“/„Mein Spielerpass“: Avatar mit Farbring, Name und Farbe aus diesem Browser.
   function kopf() {
-    const name = (() => { try { return localStorage.getItem('handelsinseln.name') || 'Spieler'; } catch (e) { return 'Spieler'; } })();
-    const av = (() => { try { return localStorage.getItem('handelsinseln.avatar') || ''; } catch (e) { return ''; } })();
-    const col = (() => { try { return localStorage.getItem('handelsinseln.color') || ''; } catch (e) { return ''; } })();
+    const { avatar: av, color: col } = profil(), name = lies('name') || 'Spieler';
     const hex = (root.Art && root.Art.COLORS[col]) || '#8a93a6';
     const colName = (root.Art && root.Art.COLOR_NAMES[col]) || '';
     const avName = ((root.Avatars && root.Avatars.HUMAN.find((a) => a.id === av)) || {}).name || '';
@@ -299,7 +301,7 @@
       const pass = getPass();
       const id = pass && await personId(pass);
       if (!id) return;
-      const r = await C.post('/api/person', { personId: id });
+      const r = await C.post('/api/person', { personId: id, profil: profil() });
       if (!r || r.error || getPass() !== pass) return;
       istAdmin = r.admin === true;
     }
@@ -321,7 +323,7 @@
     if (!pass) return choose();
     const id = await personId(pass);
     if (!id) { C.toast('Der Spielerpass braucht HTTPS oder localhost.', 'err'); return; }
-    const r = await C.post('/api/person', { personId: id });
+    const r = await C.post('/api/person', { personId: id, profil: profil() });
     if (r.error) { C.toast(r.error, 'err'); return; }
     istAdmin = r.admin === true;
     const P = r.partien || [];
