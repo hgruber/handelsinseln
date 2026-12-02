@@ -23,7 +23,10 @@
   };
   // Spielstärken der Bots (wie BOT_LEVELS in rust/src/game_lobby.rs)
   const BOT_LEVELS = [['leicht', 'Leicht'], ['mittel', 'Mittel'], ['stark', 'Stark']];
+  // Anzeigename eines Bots: Stärke in Klammern (nur Darstellung; `name` auf dem Server bleibt unverändert)
+  const botLevelLabel = (x) => (BOT_LEVELS.find(([k]) => k === x) || BOT_LEVELS[2])[1];
+  const botDisplayName = (p) => (p && p.bot ? (p.name || '') + ' (' + botLevelLabel(p.botLevel || 'stark') + ')' : (p ? p.name : ''));
   const BOT_AVATARS = Object.values(BOTS).map((b) => b.avatar);
-  const api = { HUMAN, BOTS, BOT_LEVELS, BOT_AVATARS, HUMAN_IDS: HUMAN.map((a) => a.id), ALL_IDS: [...HUMAN.map((a) => a.id), ...BOT_AVATARS] };
+  const api = { HUMAN, BOTS, BOT_LEVELS, BOT_AVATARS, botLevelLabel, botDisplayName, HUMAN_IDS: HUMAN.map((a) => a.id), ALL_IDS: [...HUMAN.map((a) => a.id), ...BOT_AVATARS] };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Avatars = api;
 })(typeof self !== 'undefined' ? self : this);

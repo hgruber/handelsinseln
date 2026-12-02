@@ -5,6 +5,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 ## [Unveröffentlicht]
 
 ### Geändert
+- **Botnamen mit Stärke:** In der Lobby, der Spieleliste, der Spielerliste im Spiel, am Spieltisch und in der Statistik steht die Stärke eines Bots in Klammern am Namen (z. B. „Bruno Biber (Stark)“). Das Spielprotokoll bleibt unverändert. Nach dem Umstellen der Stärke in der Lobby erscheint sofort der neue Wert.
 - **Verwaltung: Spielerpässe mit Avatar und Name.** Der Spielerpass trägt auf dem Server jetzt Name, Lieblingsfarbe und Avatar; der Browser schickt sie bei jedem Pass-Zugriff mit (`personen.json`). Jeder Eintrag zeigt links den Avatar im Ring der Lieblingsfarbe und daneben groß den Namen (bei älteren Pässen ohne Profil vom jüngsten Platz bzw. die meistgespielte Farbe); gekürzte Personen-ID, frühere Namen, Daten, Zähler und Knöpfe stehen darunter wie bisher. Ohne Avatar erscheint die Initiale, ohne bekannten Namen „Unbekannt“. Auch der Zusammenlegen-Dialog zeigt Avatar und Name, die Suche findet den Namen. Abschlussberichte speichern dafür jetzt auch den Avatar.
 
 ## [1.2.4] - 2026-11-30

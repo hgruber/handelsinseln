@@ -174,7 +174,8 @@ impl Hub {
             .players
             .iter()
             .filter(|p| !p.left)
-            .map(|p| json!({"name": &p.name, "color": &p.color, "avatar": &p.avatar, "bot": &p.bot}))
+            .map(|p| json!({"name": &p.name, "color": &p.color, "avatar": &p.avatar, "bot": &p.bot,
+                             "botLevel": p.bot.as_ref().map(|_| p.bot_level.as_deref().unwrap_or("stark"))}))
             .collect();
         json!({
             "id": room.id,

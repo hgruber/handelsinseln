@@ -94,6 +94,10 @@ try:
         A.wait_for_selector('#lobbyList li:has-text("Polly Profit")')
         A.locator('[data-addbot="baumeister"]').click()
         A.wait_for_selector('#lobbyList li:has-text("Bruno Biber")')
+        check(A.locator('#lobbyList li:has-text("Bruno Biber (Stark)")').count() == 1, 'Botname nennt die Stärke in Klammern')
+        A.locator('#lobbyList li:has-text("Sir Quakalot") [data-setlvl][data-val="mittel"]').click()
+        A.wait_for_selector('#lobbyList li:has-text("Sir Quakalot (Mittel)")')
+        check(A.locator('#lobbyList li:has-text("Sir Quakalot (Stark)")').count() == 0, 'umgestellte Stärke erscheint sofort am Namen')
         check(A.locator('#lobbyBots .botdrop').count() == 0, 'sind alle Bots dabei, entfällt die ganze Auswahl')
         pl = games()[0]['players']
         check(len(pl) == 6 and len({x['avatar'] for x in pl}) == 6, 'sechs Spieler mit sechs verschiedenen Avataren')
@@ -116,6 +120,7 @@ try:
         check(seen, 'Bots haben im Aufbau selbst gesetzt (Log)')
         A.screenshot(path=f'{SHOTS}/spiel_bots.png')
         check(A.locator('.pc .botTag').count() == 3, 'Spielerkarten zeigen die Bots')
+        check(A.locator('.pc .blvl').count() == 3 and A.locator('.pc .blvl:has-text("(Mittel)")').count() == 1, 'Spielerkarten nennen die Bot-Stärke in Klammern')
         check(A.locator('.pc .av img').count() >= 6, 'Avatare erscheinen in den Spielerkarten')
         b.close()
 finally:

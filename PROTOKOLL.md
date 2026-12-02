@@ -94,7 +94,7 @@ Sonderbau: `sbp_done`. Sonstiges: `chat {text}`.
 
 ## Mehrere parallele Spiele
 Der Server verwaltet beliebig viele Spiele („Räume“). Ein Spieler ist genau einem Spiel zugeordnet (über seinen Token).
-- `GET /api/games` → `{games:[{id, name, host:'Name', phase, closed, joinable, variant, players:[{name,color}], plannedPlayers, maxPlayers:6}]}`.
+- `GET /api/games` → `{games:[{id, name, host:'Name', phase, closed, joinable, variant, players:[{name,color,avatar,bot,botLevel}], plannedPlayers, maxPlayers:6}]}`.
   `joinable` = Lobby-Phase, nicht voll, nicht `closed`. Der Client zeigt dem Neuankömmling alle `joinable`-Spiele zur Auswahl
   (+ Schaltfläche „Neues Spiel eröffnen“). Gibt es keins, eröffnet er automatisch ein neues. Die Farbwahl ist pro Spiel
   (belegte Farben aus `players` des gewählten Spiels ausgrauen). Alle 2–3 s neu abfragen, solange der Anmeldebildschirm offen ist.

@@ -106,9 +106,10 @@
   }
   function gameCard(g) {
     const n = (g.players || []).length, plan = Math.max(g.plannedPlayers || 0, n), max = g.maxPlayers || 6;
-    const dots = (g.players || []).map((p) => `<i class="gd" style="--c:${C.Art.COLORS[p.color] || '#888'}" title="${C.esc(p.name)}"></i>`).join('') +
+    const pn = (p) => C.esc(AVS.botDisplayName(p));
+    const dots = (g.players || []).map((p) => `<i class="gd" style="--c:${C.Art.COLORS[p.color] || '#888'}" title="${pn(p)}"></i>`).join('') +
       Array.from({ length: Math.max(0, plan - n) }, () => '<i class="gd empty" title="freier Platz"></i>').join('');
-    const names = (g.players || []).map((p) => C.esc(p.name)).join(', ');
+    const names = (g.players || []).map(pn).join(', ');
     // Nicht beitretbar (läuft, beendet, Plätze geschlossen oder voll): ausgegraut, nicht anwählbar
     const off = g.joinable === false, why = g.table ? 'Spieltisch' : g.phase === 'ended' ? 'Beendet' : g.phase !== 'lobby' ? 'Läuft bereits' : g.closed ? 'Plätze besetzt' : 'Voll';
     const run = watchable(g); // laufendes Spiel: anwählbar zum Zuschauen, farblich abgesetzt
@@ -261,12 +262,12 @@
   }
   function loginShown() { renderGames(); pollGames(); ladeMeine(); }
   function setNotice(t) { L.notice = t || ''; }
-  // Bot in der Spielerliste: Etikett mit Stärke; der Spielleiter stellt sie direkt um
+  // Bot in der Spielerliste: Etikett; der Spielleiter stellt die Stärke direkt um
   function botLvlHTML(p, i, host) {
-    const cur = p.botLevel || 'stark', name = AVS.BOT_LEVELS.find(([x]) => x === cur);
-    const tag = `<span class="botTag" title="${C.esc((AVS.BOTS[p.bot] || {}).desc || '')}">Bot${host ? '' : ' · ' + C.esc(name ? name[1] : cur)}</span>`;
+    const cur = p.botLevel || 'stark', base = (AVS.BOTS[p.bot] || {}).name || p.name;
+    const tag = `<span class="botTag" title="${C.esc((AVS.BOTS[p.bot] || {}).desc || '')}">Bot</span>`;
     if (!host) return tag;
-    return tag + `<span class="lvlseg" role="radiogroup" aria-label="Stärke von ${C.esc(p.name)}">${AVS.BOT_LEVELS.map(([x, l]) => `<button type="button" role="radio" data-setlvl="${i}" data-val="${x}" class="${x === cur ? 'on' : ''}" aria-checked="${x === cur}" title="Stärke: ${l}">${l}</button>`).join('')}</span>`;
+    return tag + `<span class="lvlseg" role="radiogroup" aria-label="Stärke von ${C.esc(base)}">${AVS.BOT_LEVELS.map(([x, l]) => `<button type="button" role="radio" data-setlvl="${i}" data-val="${x}" class="${x === cur ? 'on' : ''}" aria-checked="${x === cur}" title="Stärke: ${l}">${l}</button>`).join('')}</span>`;
   }
 
   // ======================================================================================

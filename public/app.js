@@ -212,7 +212,18 @@
     } catch (e) { /* egal */ }
   }
 
+  const botNamed = new WeakSet();
+  // Bots zeigen ihre Stärke in Klammern am Namen (nur Darstellung; der Name auf dem Server bleibt unverändert)
+  function markBots(v) {
+    const A = window.Avatars;
+    if (!v || !A || !A.botDisplayName) return;
+    const tag = (p) => { if (p && p.bot && !botNamed.has(p)) { p.name = A.botDisplayName(p); botNamed.add(p); } };
+    if (v.players) v.players.forEach(tag);
+    if (v.stats && v.stats.players) v.stats.players.forEach((s) => { const p = v.players && v.players[s.id]; if (p && p.bot) s.name = p.name; });
+  }
+
   function applyView(v) {
+    markBots(v);
     const old = st.view;
     st.view = v;
     if (v.phase !== 'main' && v.phase !== 'setup') cancelBankAsk();
@@ -975,7 +986,7 @@
       const badges = gone + vpIcons(p, v.phase === 'ended');
       return `<div class="pc${turn ? ' turn' : ''}${compact() && st.openPc === pid ? ' open' : ''}${pid === v.you ? ' me' : ''}${p.connected && !p.gone ? '' : ' off'}${p.gone ? ' gone' : ''}" data-pid="${pid}" style="--pc:${Art.COLORS[p.color]}">` +
         `${avatar(pid, 38)}<div class="info"><div class="top"><b class="nm">${esc(p.name)}</b>${p.bot ? `<span class="botTag" title="Computerspieler, Stärke: ${esc(p.botLevel || 'stark')}">Bot</span>` : ''}${pid === v.host ? '<span class="crown" title="Spielleiter">♛</span>' : ''}<span class="dot ${p.connected ? 'on' : ''}" title="${p.connected ? 'verbunden' : 'getrennt'}"></span>${Voice.badge(pid)}</div>` +
-        `<div class="stats"><span title="Rohstoffkarten auf der Hand"><svg viewBox="0 0 16 16" width="14" height="14"><rect x="3" y="1.5" width="10" height="13" rx="2" fill="#e8dcc0" stroke="#7a6a48"/></svg>${p.resCount}</span>` +
+        `<div class="stats">${p.bot ? `<span class="blvl" title="Bot-Stärke">(${esc(window.Avatars.botLevelLabel(p.botLevel || 'stark'))})</span>` : ''}<span title="Rohstoffkarten auf der Hand"><svg viewBox="0 0 16 16" width="14" height="14"><rect x="3" y="1.5" width="10" height="13" rx="2" fill="#e8dcc0" stroke="#7a6a48"/></svg>${p.resCount}</span>` +
         `<span title="Entwicklungskarten auf der Hand"><svg viewBox="0 0 16 16" width="14" height="14"><rect x="3" y="1.5" width="10" height="13" rx="2" fill="#6a7bb0" stroke="#2c3560"/><path d="M8,5 l1,2 2,.3 -1.5,1.4 .4,2 -1.9,-1 -1.9,1 .4,-2 -1.5,-1.4 2,-.3z" fill="#ffe27a"/></svg>${p.devCount}</span>` +
         `<span title="Gespielte Ritter">${Art.dev('ritter', 14)}${p.knightsPlayed}</span>` +
         (p.walls ? `<span title="Stadtmauern (bleiben verdeckt): jede erlaubt bei einer 7 eine Handkarte mehr.">${Art.dev('stadtmauer', 14)}${p.walls}</span>` : '') +
@@ -1184,7 +1195,8 @@
 
   // ---- Protokoll / Chat -----------------------------------------------------------------------------
   function colorize(v, text) {
-    const names = v.players.map((p, i) => ({ n: esc(p.name), c: colorOf(i) })).filter((x) => x.n).sort((a, b) => b.n.length - a.n.length);
+    const A = window.Avatars, base = (p) => (p.bot && A && A.BOTS[p.bot] ? A.BOTS[p.bot].name : p.name);
+    const names = v.players.map((p, i) => ({ n: esc(base(p)), c: colorOf(i) })).filter((x) => x.n).sort((a, b) => b.n.length - a.n.length);
     const t = esc(text); if (!names.length) return t;
     const re = new RegExp(names.map((x) => x.n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g');
     return t.replace(re, (m) => `<b class="pn" style="color:${(names.find((x) => x.n === m) || {}).c}">${m}</b>`);
