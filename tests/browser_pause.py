@@ -82,9 +82,7 @@ try:
 
         # --- Pass löschen: Name, Avatar und Farbe sind wieder frei wählbar
         pg.wait_for_timeout(400)
-        ov = pg.locator('.devshow.manual')
-        if ov.count():
-            ov.first.click(force=True)  # Hinweis „Spielreihenfolge“ schließen
+        pg.evaluate("document.querySelectorAll('.devshow').forEach((e) => e.remove())")  # Info-Fenster schließen
         pg.click('#btnMenu')
         pg.click('.menu-pop [data-mi=pass]')
         pg.wait_for_selector('.passbox [data-p=pass]', timeout=4000)
