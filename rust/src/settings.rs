@@ -62,6 +62,10 @@ pub struct Limits {
     pub fog_chips: IndexMap<String, Option<u32>>,
 }
 
+fn standard_an() -> bool {
+    true
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Settings {
@@ -76,6 +80,8 @@ pub struct Settings {
     pub hand_limit: Option<u32>,
     pub bank_rate: u32,
     pub player_trade: bool,
+    #[serde(default = "standard_an")]
+    pub build_hints: bool,
     pub island_bonus: u32,
     pub island_bonus_max: u32,
     pub longest_min: u32,
@@ -204,6 +210,7 @@ impl Default for Settings {
             hand_limit: Some(7),
             bank_rate: 4,
             player_trade: true,
+            build_hints: true,
             island_bonus: 2,
             island_bonus_max: 2,
             longest_min: 5,
@@ -321,6 +328,7 @@ pub fn merge(cur: &Settings, patch: &Value) -> Result<Settings, SettingsError> {
             "handLimit" => s.hand_limit = int_or_null(v, 3, 50, "Handkarten-Limit")?,
             "bankRate" => s.bank_rate = int(v, 2, 6, "Bankkurs")? as u32,
             "playerTrade" => s.player_trade = bool_of(v, "Spielerhandel: ja/nein erwartet.")?,
+            "buildHints" => s.build_hints = bool_of(v, "Bauplatz-Hinweise: ja/nein erwartet.")?,
             "islandBonus" => s.island_bonus = int(v, 0, 5, "Inselpunkte")? as u32,
             "islandBonusMax" => s.island_bonus_max = int(v, 0, 20, "Max. Inseln")? as u32,
             "longestMin" => s.longest_min = int(v, 3, 15, "Längster Handelsweg ab")? as u32,

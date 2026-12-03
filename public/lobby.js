@@ -274,7 +274,7 @@
   // Einstellungs-Schema (Vorgaben + Beschriftungen) – auch fuer die Info-Anzeige im Spiel
   // ======================================================================================
   const DEF = {
-    dense: true, dice: 'manuell', robber: 'manuell', winPoints: 14, handLimit: 7, bankRate: 4, playerTrade: true,
+    dense: true, dice: 'manuell', robber: 'manuell', winPoints: 14, handLimit: 7, bankRate: 4, playerTrade: true, buildHints: true,
     islandBonus: 2, islandBonusMax: 2, longestMin: 5, armyMin: 3, goldHome: true, goldStart: false, goldRate: 3, leaver: 'uebernahme', vanishRounds: 5, devReturn: false,
     limits: {
       road: 15, ship: 15, settlement: 5, city: 4, dev: Object.fromEntries(window.Rules.DEV.map((k) => [k, window.Rules.DEV_STD[4][k] === 0 ? 0 : 'standard'])),
@@ -298,6 +298,9 @@
         { path: 'dice', type: 'seg', label: 'Auto Ablauf', tip: 'Auto: Der Server würfelt sofort nach Zugende, Hinweise blenden sich selbst aus, Karten fliegen schnell. Manuell: der Spieler klickt „Würfeln“, Hinweise werden weggeklickt, Karten fliegen langsam. Lässt sich im Spiel über das Menü umschalten.', opts: [['manuell', 'Manuell'], ['auto', 'Auto']] },
         { path: 'robber', type: 'seg', label: 'Räuber versetzen', tip: 'Automatisch: Räuber/Pirat und Opfer werden vom Server gewählt.', opts: [['manuell', 'Manuell'], ['auto', 'Automatisch']] },
         { path: 'playerTrade', type: 'seg', label: 'Spielerhandel', tip: 'Aus: nur Handel mit der Bank.', opts: [[true, 'Erlaubt'], [false, 'Nur Bank']] },
+      ] },
+      { id: 'anzeige', title: 'Anzeige', rows: [
+        { path: 'buildHints', type: 'seg', label: 'Bauplatz-Hinweise', tip: 'Bevorzugte Bauplätze sind grün, ungeeignete rot markiert; der Tooltip nennt die Empfehlung und fehlende Rohstoffe. Gilt für alle Spieler.', opts: [[true, 'An'], [false, 'Aus']] },
       ] },
       { id: 'regeln', title: 'Regeln', rows: [
         { path: 'winPoints', type: 'num', label: 'Siegpunkte zum Sieg', min: 3, max: 30 },
@@ -376,7 +379,7 @@
   let sbox = null; // Feld mit dem Einstellungs-Panel (Lobby oder Dialog „Spiel ändern“)
   const getBox = () => sbox || $('lobbySettings');
   const isHost = () => { const v = C.view(); return !!v && (v.host === v.you || !!(C.tableOn && C.tableOn())); };
-  const eff = (path) => { const o = ovr.get(path); if (o && o.until > Date.now()) return o.val; return lastSettings ? getp(lastSettings, path) : undefined; };
+  const eff = (path) => { const o = ovr.get(path); if (o && o.until > Date.now()) return o.val; const cur = lastSettings ? getp(lastSettings, path) : undefined; return cur === undefined ? getp(DEF, path) : cur; };
 
   function queue(path, val) {
     ovr.set(path, { val, until: Infinity });

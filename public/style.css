@@ -95,6 +95,10 @@ body.moving .hsign { transition: none; }
 .tv .halo { fill: rgba(255, 226, 140, .26); stroke: #ffe08a; stroke-width: 2.4; transform-box: fill-box; transform-origin: center; animation: halo 1.5s ease-in-out infinite; }
 .tv .core { fill: #fff2c0; stroke: #a87a1c; stroke-width: 2; transition: r .15s; }
 .tv.city .halo { fill: rgba(150, 220, 255, .28); stroke: #a8e4ff; } .tv.city .core { fill: #dff4ff; stroke: #2c7aa8; }
+.tv.qbest .halo { fill: rgba(120, 220, 150, .4); stroke: #8fe0a0; stroke-width: 4; }
+.tv.qbest .core { fill: #c8ffd8; stroke: #1f7a43; r: 11; }
+.tv.qweak .halo { fill: rgba(230, 140, 120, .14); stroke: rgba(240, 170, 150, .8); animation-duration: 2.4s; }
+.tv.qweak .core { fill: #f3e6e0; stroke: #9a6a60; opacity: .9; }
 .tv:hover .core { r: 12; fill: #fff; } .tv:hover .halo { fill: rgba(255, 226, 140, .5); }
 @keyframes halo { 0%, 100% { transform: scale(.82); opacity: .75; } 50% { transform: scale(1.12); opacity: 1; } }
 .te .bar { fill: rgba(255, 226, 140, .5); stroke: #ffe08a; stroke-width: 2.4; animation: barp 1.5s ease-in-out infinite; }

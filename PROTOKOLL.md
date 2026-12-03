@@ -137,6 +137,7 @@ settings: {                   // gilt in Lobby und im Spiel; änderbar durch den
   handLimit: 7|null,           // null = unbegrenzt (bei einer 7 wirft ab, wer MEHR als handLimit Karten hat; Hälfte)
   bankRate: 4,                 // 2..6 Standard-Bankkurs
   playerTrade: true,           // false: nur Handel mit der Bank
+  buildHints: true,            // Bauplatz-Hinweise (grün/rot, Tooltip) für alle Spieler; false = nur Erträge und Rang
   islandBonus: 2, islandBonusMax: 2,   // Sonderpunkte je neuer Insel / für höchstens so viele Inseln pro Spieler
   longestMin: 5, armyMin: 3,
   leaver: 'uebernahme'|'verschwinden', vanishRounds: 5,   // Verhalten bei verlassenem Spiel (siehe Auto-Modus)

@@ -832,6 +832,11 @@ fn einstellungen_standardwerte_und_validierung() {
     assert_eq!(d.bank_rate, 4);
     assert_eq!(d.longest_min, 5);
     assert_eq!(d.army_min, 3);
+    assert!(d.build_hints, "Bauplatz-Hinweise sind standardmäßig an");
+    let mut alt = serde_json::to_value(&d).unwrap();
+    alt.as_object_mut().unwrap().remove("buildHints");
+    let alt: Settings = serde_json::from_value(alt).unwrap();
+    assert!(alt.build_hints, "ältere Spielstände ohne buildHints bleiben an");
     let m = settings::merge(
         &d,
         &json!({ "winPoints": 12, "variant": "nebel", "dice": "auto" }),
@@ -840,6 +845,9 @@ fn einstellungen_standardwerte_und_validierung() {
     assert_eq!(m.win_points, 12);
     assert_eq!(m.variant, "nebel");
     assert_eq!(m.dice, "auto");
+    let h = settings::merge(&d, &json!({ "buildHints": false })).unwrap();
+    assert!(!h.build_hints);
+    assert!(settings::merge(&d, &json!({ "buildHints": "nein" })).is_err());
     assert!(settings::merge(&d, &json!({ "winPoints": 2 })).is_err());
     assert!(settings::merge(&d, &json!({ "variant": "quatsch" })).is_err());
     assert!(settings::merge(&d, &json!({ "bankRate": 1 })).is_err());

@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const { Geom, Art } = window;
-  const { RES, COST } = window.Rules;
+  const { RES, COST, TERRAIN_RES } = window.Rules;
   const RN = Art.RES_NAMES;
   const BUILD_LABEL = { road: 'Straße', ship: 'Schiff', settlement: 'Siedlung', city: 'Stadt', dev: 'Entwicklungskarte' };
   const DEV_HELP = {
@@ -622,29 +622,78 @@
     return out;
   }
   // Summe der Erträge einer Kreuzung je 36 Würfe: je angrenzendem Feld 6 − |7 − Zahl|, ohne Zahl 0 (min. 0, max. 15)
-  const vertPips = (v, k) => {
-    const hm = new Map(v.hexes.map((h) => [h.k, h]));
-    return Geom.vertHexes(k).reduce((s, hk) => { const n = (hm.get(hk) || {}).n; return s + (n ? 6 - Math.abs(7 - n) : 0); }, 0);
+  const hmapOf = (v) => new Map(v.hexes.map((h) => [h.k, h]));
+  const vertPips = (hm, k) => Geom.vertHexes(k).reduce((s, hk) => { const n = (hm.get(hk) || {}).n; return s + (n ? 6 - Math.abs(7 - n) : 0); }, 0);
+  // Rohstoffe einer Kreuzung; Gold zählt als alle fünf.
+  const addVertRes = (hm, k, set) => {
+    for (const hk of Geom.vertHexes(k)) {
+      const h = hm.get(hk);
+      if (!h || !h.n) continue;
+      if (h.t === 'gold') RES.forEach((r) => set.add(r));
+      else { const r = TERRAIN_RES[h.t]; if (r) set.add(r); }
+    }
   };
+  // Alle Rohstoffe, die der Spieler mit seinen bisherigen Siedlungen und Städten erreicht.
+  const ownResources = (v, hm, pid) => {
+    const set = new Set();
+    for (const [k, b] of Object.entries(v.verts || {})) if (b.p === pid) addVertRes(hm, k, set);
+    return set;
+  };
+  const deList = (list) => list.length === 2 ? `${RN[list[0]]} und ${RN[list[1]]}` : `${list.slice(0, -1).map((r) => RN[r]).join(', ')} und ${RN[list[list.length - 1]]}`;
   function renderTargets(v) {
     const disc = discoverSet(v);
     const targets = computeTargets(v);
-    // Erträge und Rang unter den gerade angebotenen Siedlungsplätzen (Wettkampf-Rang: 1, 1, 3 …);
-    // bebaute Kreuzungen blinken nicht und zählen damit nicht mit.
-    const pipsOf = new Map();
-    for (const t of targets) if (t.t === 'v' && t.kinds.includes('settlement')) pipsOf.set(t.k, vertPips(v, t.k));
+    // Erträge und Rang unter den angebotenen Siedlungen/Städten (Wettkampf-Rang: 1, 1, 3 …).
+    // Bevorzugt: Ertrag plus je 2 Punkte für einen Rohstoff, den der Spieler noch nicht abdeckt.
+    const hintsOn = !v.settings || v.settings.buildHints !== false;
+    const hm = hmapOf(v);
+    const offers = targets.filter((t) => t.t === 'v' && (hintsOn ? (t.kinds.includes('settlement') || t.kinds.includes('city')) : t.kinds.includes('settlement')));
+    const pipsOf = new Map(offers.map((t) => [t.k, vertPips(hm, t.k)]));
     const pipsVals = [...pipsOf.values()];
     const rankOf = (k) => 1 + pipsVals.filter((x) => x > pipsOf.get(k)).length;
+    const own = ownResources(v, hm, v.watch ? (v.arm ? v.arm.pid : -1) : v.you);
+    const infoOf = new Map();
+    for (const t of offers) {
+      const pips = pipsOf.get(t.k);
+      const cand = new Set(); addVertRes(hm, t.k, cand);
+      const isCity = t.kinds.includes('city');
+      const covered = new Set(isCity ? cand : [...own, ...cand]);
+      const missing = RES.filter((r) => !covered.has(r));
+      const neu = isCity ? 0 : [...cand].filter((r) => !own.has(r)).length;
+      infoOf.set(t.k, { pips, rank: rankOf(t.k), missing, score: pips + 2 * neu });
+    }
+    const infos = [...infoOf.values()];
+    const maxPips = infos.length ? Math.max(...infos.map((i) => i.pips)) : 0;
+    const maxScore = infos.length ? Math.max(...infos.map((i) => i.score)) : 0;
+    for (const i of infos) {
+      i.topPips = infos.length > 1 && i.pips === maxPips;
+      i.topScore = infos.length > 1 && i.score === maxScore;
+      i.weak = infos.length >= 5 && !i.topScore && i.rank > Math.ceil(infos.length * 0.8);
+    }
+    const tipOf = (i) => {
+      if (!i) return '';
+      if (!hintsOn) return `Erträge: ${i.pips}, Rang: ${i.rank}`;
+      const parts = [`Erträge: ${i.pips}, Rang: ${i.rank}.`];
+      if (i.topPips) parts.push('Höchste Ertragsrate.');
+      else if (i.missing.length && i.rank <= Math.max(2, Math.ceil(pipsVals.length / 3))) parts.push('Gute Ertragsrate.');
+      else if (i.missing.length) parts.push('Ertragsrate unter dem Durchschnitt.');
+      if (i.topScore && !i.topPips && i.missing.length) parts.push('Beste Wahl für die Rohstoffabdeckung.');
+      if (!i.missing.length) parts.push(i.topPips || infos.length === 1 ? 'Alle fünf Rohstoffe abgedeckt.' : 'Die Ertragsrate ist nicht optimal, dafür hast du alle fünf Rohstoffe abgedeckt.');
+      else parts.push(i.missing.length === 1 ? `Bei dieser Wahl fehlt dir ${RN[i.missing[0]]}.` : `Bei dieser Wahl fehlen dir ${deList(i.missing)}.`);
+      if (i.weak) parts.push('Diese Position ist eher ungeeignet.');
+      return parts.join(' ');
+    };
     const items = targets.map((t) => {
       const d = t.t === 'e' && disc.has(t.k);
-      const pips = pipsOf.get(t.k);
-      const rank = pips != null ? rankOf(t.k) : null;
+      const info = infoOf.get(t.k);
+      const tip = tipOf(info);
+      const q = hintsOn && info ? (info.topScore ? ' qbest' : info.weak ? ' qweak' : '') : '';
       const kinds = t.kinds.join(',');
       return {
-        key: t.t + ':' + t.k, sig: kinds + (d ? '|d' : '') + (pips != null ? '|' + pips + '-' + rank : ''),
+        key: t.t + ':' + t.k, sig: kinds + (d ? '|d' : '') + (tip ? '|' + tip : ''),
         make: () => {
           let g;
-          if (t.t === 'v') { const p = vpos(t.k); g = at(el('tgt tv ' + t.kinds[0], '<circle class="halo" r="22"/><circle class="core" r="9"/><circle class="hit" r="26"/>' + (pips != null ? `<title>Erträge: ${pips}, Rang: ${rank}</title>` : '')), p.x, p.y); }
+          if (t.t === 'v') { const p = vpos(t.k); g = at(el('tgt tv ' + t.kinds[0] + q, '<circle class="halo" r="22"/><circle class="core" r="9"/><circle class="hit" r="26"/>' + (tip ? `<title>${esc(tip)}</title>` : '')), p.x, p.y); }
           else if (t.t === 'e') { const p = epos(t.k); g = at(el('tgt te ' + t.kinds[0], '<rect class="bar" x="-31" y="-8" width="62" height="16" rx="8"/><rect class="hit" x="-34" y="-16" width="68" height="32"/>'), p.x, p.y); g.setAttribute('transform', `translate(${p.x.toFixed(1)},${p.y.toFixed(1)}) rotate(${p.ang.toFixed(1)})`);
             if (d) { g.classList.add('disc'); g.insertAdjacentHTML('beforeend', `<title>${DISC_TIP}</title><g class="dbadge" transform="translate(0,-34) rotate(${(-p.ang).toFixed(1)})"><circle r="19"/><text y="7.5" x="0" text-anchor="middle" class="qm">?</text></g>`); } }
           else if (t.t === 'h') { const p = hpos(t.k); g = at(el('tgt th ' + t.kinds[0], `<polygon class="hexo" points="${Art.hexPts(.93)}"/><circle class="dotc" r="11"/>`), p.x, p.y); }
