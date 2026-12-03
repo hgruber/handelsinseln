@@ -103,6 +103,7 @@ body.moving .hsign { transition: none; }
 @keyframes halo { 0%, 100% { transform: scale(.82); opacity: .75; } 50% { transform: scale(1.12); opacity: 1; } }
 .te .bar { fill: rgba(255, 226, 140, .5); stroke: #ffe08a; stroke-width: 2.4; animation: barp 1.5s ease-in-out infinite; }
 .te.ship .bar, .te.moveto .bar { fill: rgba(140, 220, 255, .45); stroke: #a8e4ff; }
+.te.both .bar { fill: rgba(255, 226, 140, .5); stroke: #a8e4ff; stroke-width: 3; }
 .te:hover .bar { fill: rgba(255, 245, 200, .85); }
 @keyframes barp { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
 .th .hexo { fill: rgba(255, 80, 50, .24); stroke: #ff9a80; stroke-width: 6; animation: hexp 1.6s ease-in-out infinite; }

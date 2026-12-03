@@ -694,8 +694,13 @@
         make: () => {
           let g;
           if (t.t === 'v') { const p = vpos(t.k); g = at(el('tgt tv ' + t.kinds[0] + q, '<circle class="halo" r="22"/><circle class="core" r="9"/><circle class="hit" r="26"/>' + (tip ? `<title>${esc(tip)}</title>` : '')), p.x, p.y); }
-          else if (t.t === 'e') { const p = epos(t.k); g = at(el('tgt te ' + t.kinds[0], '<rect class="bar" x="-31" y="-8" width="62" height="16" rx="8"/><rect class="hit" x="-34" y="-16" width="68" height="32"/>'), p.x, p.y); g.setAttribute('transform', `translate(${p.x.toFixed(1)},${p.y.toFixed(1)}) rotate(${p.ang.toFixed(1)})`);
-            if (d) { g.classList.add('disc'); g.insertAdjacentHTML('beforeend', `<title>${DISC_TIP}</title><g class="dbadge" transform="translate(0,-34) rotate(${(-p.ang).toFixed(1)})"><circle r="19"/><text y="7.5" x="0" text-anchor="middle" class="qm">?</text></g>`); } }
+          else if (t.t === 'e') {
+            const both = t.kinds.includes('road') && t.kinds.includes('ship');
+            const etip = both ? 'Straße oder Schiff' : t.kinds.includes('ship') ? 'Schiff' : t.kinds.includes('road') ? 'Straße' : '';
+            const p = epos(t.k);
+            g = at(el('tgt te ' + t.kinds[0] + (both ? ' both' : ''), '<rect class="bar" x="-31" y="-8" width="62" height="16" rx="8"/><rect class="hit" x="-34" y="-16" width="68" height="32"/>' + (d || etip ? `<title>${d ? DISC_TIP : etip}${d && etip ? ' – ' + etip : ''}</title>` : '')), p.x, p.y);
+            g.setAttribute('transform', `translate(${p.x.toFixed(1)},${p.y.toFixed(1)}) rotate(${p.ang.toFixed(1)})`);
+            if (d) { g.classList.add('disc'); g.insertAdjacentHTML('beforeend', '<g class="dbadge" transform="translate(0,-34) rotate(' + (-p.ang).toFixed(1) + ')"><circle r="19"/><text y="7.5" x="0" text-anchor="middle" class="qm">?</text></g>'); } }
           else if (t.t === 'h') { const p = hpos(t.k); g = at(el('tgt th ' + t.kinds[0], `<polygon class="hexo" points="${Art.hexPts(.93)}"/><circle class="dotc" r="11"/>`), p.x, p.y); }
           else { const p = epos(t.k); g = at(el('tgt tsf ' + t.kinds[0], '<circle class="ringo" r="29"/><circle class="hit" r="30"/>'), p.x, p.y); }
           g.dataset.t = t.t; g.dataset.k = t.k; g.dataset.kinds = kinds;
@@ -734,7 +739,7 @@
     // Touch (Handy/Tablet, nicht am Spieltisch): ein Fehltipp auf der Karte wäre teuer, darum erst nachfragen
     if (touchMQ.matches && !st.tableOn) { chooser(ev, k, kinds, send, step); return; }
     if (kinds[0] === 'takeover') { await send('takeover'); return; }
-    if (kinds.length > 1) { chooser(ev, k, kinds, send); return; }
+    if (kinds.length > 1) { chooser(ev, k, kinds, send, step); return; }
     await send(kinds[0]);
   }
   const CONFIRM_LABEL = { settlement: 'Siedlung bauen', city: 'Stadt bauen', road: 'Straße bauen', ship: 'Schiff bauen', robber: 'Räuber hierher', pirate: 'Pirat hierher', moveto: 'Schiff hierher', takeover: 'Übernehmen' };
