@@ -1039,7 +1039,7 @@
         `<span title="Entwicklungskarten auf der Hand"><svg viewBox="0 0 16 16" width="14" height="14"><rect x="3" y="1.5" width="10" height="13" rx="2" fill="#6a7bb0" stroke="#2c3560"/><path d="M8,5 l1,2 2,.3 -1.5,1.4 .4,2 -1.9,-1 -1.9,1 .4,-2 -1.5,-1.4 2,-.3z" fill="#ffe27a"/></svg>${p.devCount}</span>` +
         `<span title="Gespielte Ritter">${Art.dev('ritter', 14)}${p.knightsPlayed}</span>` +
         (p.walls ? `<span title="Stadtmauern (bleiben verdeckt): jede erlaubt bei einer 7 eine Handkarte mehr.">${Art.dev('stadtmauer', 14)}${p.walls}</span>` : '') +
-        `<span title="Längster Handelsweg (Länge)">${Art.pieceIcon('road', p.color, 14)}${p.longestRoute}</span></div>${badges || duty ? `<div class="bd">${badges}${duty}</div>` : ''}</div>` +
+        `<span title="Längster Handelsweg (Länge)">${Art.pieceIcon('road', p.color, 14)}${p.longestRoute}</span></div><div class="bd">${duty}${badges}</div></div>` +
         `<div class="vp" title="${esc(vpTip(p))}"><b>${p.vp}</b><i>★</i></div>${turn ? '<span class="arrow" aria-hidden="true"></span>' : ''}</div>`;
     }).join('');
     setHTML($('players'), html);

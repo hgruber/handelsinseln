@@ -208,7 +208,8 @@ input:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(232, 185, 90
 .pc .top { display: flex; align-items: center; gap: 6px; } .pc .nm { font: 700 16px var(--serif); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pc .stats { display: flex; gap: 9px; font-size: 12.5px; color: #cfdbef; margin-top: 3px; flex-wrap: wrap; }
 .pc .stats span { display: inline-flex; align-items: center; gap: 3px; }
-.pc .bd { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 4px; }
+.pc .bd { display: flex; align-items: center; gap: 5px; flex-wrap: nowrap; margin-top: 2px; height: 18px; overflow: hidden; }
+.pc .bd > * { flex: none; white-space: nowrap; }
 .bdg { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; font-weight: 700; color: #2a1a05; background: linear-gradient(180deg, #fbdb85, #d99b27); border-radius: 8px; padding: 1px 7px 1px 3px; }
 .bdg svg { filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .4)); }
 /* Sonderpunkte: kleines Icon mit gelbem Rahmen (Längster Handelsweg, Schutzmacht, je Insel eins, Siegpunktkarten am Ende) */

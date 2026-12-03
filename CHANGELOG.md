@@ -13,6 +13,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 - **Verwaltung: Spielerpässe mit Avatar und Name.** Der Spielerpass trägt auf dem Server jetzt Name, Lieblingsfarbe und Avatar; der Browser schickt sie bei jedem Pass-Zugriff mit (`personen.json`). Jeder Eintrag zeigt links den Avatar im Ring der Lieblingsfarbe und daneben groß den Namen (bei älteren Pässen ohne Profil vom jüngsten Platz bzw. die meistgespielte Farbe); gekürzte Personen-ID, frühere Namen, Daten, Zähler und Knöpfe stehen darunter wie bisher. Ohne Avatar erscheint die Initiale, ohne bekannten Namen „Unbekannt“. Auch der Zusammenlegen-Dialog zeigt Avatar und Name, die Suche findet den Namen. Abschlussberichte speichern dafür jetzt auch den Avatar.
 
 ### Behoben
+- **Spieleranzeigen bleiben stehen:** Erscheint beim ziehenden Spieler das Aktions-Fenster („wirft … ab“, „Gold“), behalten die Spielerkarten oben links ihre Höhe. Die übrigen Anzeigen rutschen nicht mehr vertikal auseinander.
 - **Info-Anzeigen blockieren nicht mehr:** Die große Anzeige für gespielte Entwicklungskarten (z. B. Ritter) und die Spielreihenfolge verschwindet jetzt auch im manuellen Ablauf nach der Standardzeit (2 bzw. 3,5 Sekunden). Ein Klick schließt sie weiterhin sofort. Die Anzeige wartet damit nicht mehr auf einen Klick, bevor etwa der Räuber versetzt werden kann.
 
 ## [1.2.4] - 2026-11-30
