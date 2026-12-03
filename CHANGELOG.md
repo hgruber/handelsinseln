@@ -4,6 +4,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
 ## [Unveröffentlicht]
 
+## [1.2.5] - 2026-12-04
+
 ### Geändert
 - **Bauplatz-Hinweise:** Beim Setzen einer Siedlung (im Aufbau und später) und beim Ausbau zur Stadt sind bevorzugte Kreuzungen leicht grün, ungeeignete leicht rot markiert. Der Tooltip nennt neben Erträgen und Rang jetzt die Empfehlung und die fehlenden Rohstoffe, etwa „Höchste Ertragsrate“, „Bei dieser Wahl fehlt dir Erz“, „Die Ertragsrate ist nicht optimal, dafür hast du alle fünf Rohstoffe abgedeckt“ oder „Diese Position ist eher ungeeignet“. Die Bewertung berücksichtigt den Ertrag und die Rohstoffe, die der Spieler mit seinen bisherigen Siedlungen und Städten noch nicht abdeckt; bei Städten zählt die Ertragsrate des Platzes. Der Spielleiter kann die Hinweise in der Lobby unter „Anzeige“ für alle abschalten (Standard: an); aus bleibt der bisherige Tooltip mit Erträgen und Rang.
 - **Fairere Brettgenerierung:** Auf der Heimatinsel hat jeder Rohstoff jetzt eine feste Felderzahl (proportional zur Landtüte, mindestens zwei Felder). Die Zahlen werden nur noch permutiert und nach dem Startausgleich ausgewählt. Ein Rohstoff kann damit nicht mehr strukturell fehlen – etwa ein einzelnes Erzfeld mit nur zwei Ertragspunkten. Bei „Vier Heimatinseln“ hat jede Heimatinsel mindestens ein Feld je Rohstoff. Statt 40 Geländevarianten genügen zwei (bei „Vier Heimatinseln“ drei); die Nummernauswahl kostet nur wenige Millisekunden.
