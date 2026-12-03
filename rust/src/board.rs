@@ -399,7 +399,7 @@ fn place_islands(
     }
 }
 
-fn generate_once(S: &mut State, n_players: usize, rnd: &mut Rng, settings: &Settings) {
+fn generate_once(S: &mut State, n_players: usize, rnd: &mut Rng, settings: &Settings) -> f64 {
     let variant = settings.variant.as_str();
     S.hexes.clear();
     S.harbors.clear();
@@ -431,43 +431,116 @@ fn generate_once(S: &mut State, n_players: usize, rnd: &mut Rng, settings: &Sett
         }
     }
 
-    // Gelände + Zahlen
+    // Gelände: Heimatinseln mit fester Felderzahl je Rohstoff, übrige Inseln zufällig.
     let mut types: IndexMap<String, String> = IndexMap::new();
     let desert_arr = shuffle(&desert_in.iter().cloned().collect::<Vec<String>>(), rnd);
     let desert = desert_arr.first().cloned();
     let home_count = home.len();
     let gold_home = settings.gold_home;
-    let mut gold_left: i32 = if gold_home && variant == "klassisch" && main_count.unwrap_or(0) >= 22 {
-        1
-    } else {
-        0
-    };
-    for isl in &islands {
-        let is_home = isl.iter().all(|k| home.contains(k));
-        for k in shuffle(&isl.iter().cloned().collect::<Vec<String>>(), rnd) {
-            let t = if Some(&k) == desert.as_ref() {
-                "wueste".to_string()
-            } else if is_home && gold_left > 0 && home_count > 0 {
-                gold_left -= 1;
-                "gold".to_string()
-            } else if !gold_home && home.contains(&k) {
-                draw_terrain(S, rnd)
-            } else if variant == "archipel" && rnd.next_f64() < 0.10 {
-                "gold".to_string()
-            } else if !is_home {
-                if rnd.next_f64() < 0.15 {
-                    "gold".to_string()
-                } else {
-                    draw_terrain(S, rnd)
-                }
-            } else {
-                draw_terrain(S, rnd)
-            };
-            types.insert(k, t);
+
+    // Gold: höchstens ein Feld auf der klassischen Hauptinsel, sonst zufällig außerhalb der Heimat.
+    let mut gold_keys: IndexSet<String> = IndexSet::new();
+    if gold_home && variant == "klassisch" && main_count.unwrap_or(0) >= 22 {
+        let cand: Vec<String> = home
+            .iter()
+            .filter(|k| Some(*k) != desert.as_ref())
+            .cloned()
+            .collect();
+        if let Some(k) = shuffle(&cand, rnd).into_iter().next() {
+            gold_keys.insert(k);
         }
     }
+    for k in &land {
+        if Some(k) == desert.as_ref() || gold_keys.contains(k) {
+            continue;
+        }
+        if variant == "archipel" && rnd.next_f64() < 0.10 {
+            gold_keys.insert(k.clone());
+        } else if !home.contains(k) && rnd.next_f64() < 0.15 {
+            gold_keys.insert(k.clone());
+        }
+    }
+
+    // Heimatfelder ohne Wüste/Gold mit Quoten belegen.
+    let mut home_slots: Vec<String> = Vec::new();
+    let mut nonhome_slots: Vec<String> = Vec::new();
+    for k in &land {
+        if Some(k) == desert.as_ref() || gold_keys.contains(k) {
+            continue;
+        }
+        if home.contains(k) {
+            home_slots.push(k.clone());
+        } else {
+            nonhome_slots.push(k.clone());
+        }
+    }
+    let mut used = [0u32; 5];
+    if variant == "inseln" {
+        // Jede Heimatinsel bekommt mindestens ein Feld je Rohstoff.
+        for isl in &islands {
+            if !isl.iter().all(|k| home.contains(k)) {
+                continue;
+            }
+            let slots: Vec<String> = isl
+                .iter()
+                .filter(|k| Some(*k) != desert.as_ref() && !gold_keys.contains(*k))
+                .cloned()
+                .collect();
+            if slots.is_empty() {
+                continue;
+            }
+            let c = quota_counts(slots.len(), 1, rnd);
+            lege_quoten(&slots, &c, &mut types, rnd);
+            for i in 0..5 {
+                used[i] += c[i];
+            }
+        }
+    } else {
+        let c = quota_counts(home_slots.len(), 2, rnd);
+        lege_quoten(&home_slots, &c, &mut types, rnd);
+        used = c;
+    }
+
+    // Resttüte für die übrigen Inseln; die Heimat hat ihre Felder bereits.
+    let full = [4u32, 3, 4, 4, 3];
+    let mut rest: Vec<String> = Vec::new();
+    for i in 0..5 {
+        for _ in 0..full[i].saturating_sub(used[i]) {
+            rest.push(res_terrain(i).to_string());
+        }
+    }
+    S.land_bag = shuffle(&rest, rnd);
+    for k in shuffle(&nonhome_slots, rnd) {
+        let t = draw_terrain(S, rnd);
+        types.insert(k, t);
+    }
+    if let Some(k) = &desert {
+        types.insert(k.clone(), "wueste".to_string());
+    }
+    for k in &gold_keys {
+        types.insert(k.clone(), "gold".to_string());
+    }
     let land_keys: Vec<String> = land.iter().cloned().collect();
-    let mut best: Option<IndexMap<String, u32>> = None;
+    for k in &land_keys {
+        types.entry(k.clone()).or_insert_with(|| "wald".to_string());
+    }
+
+    // Zahlen: nur noch permutieren; unter den rotfreien Verteilungen die beste Startbilanz wählen.
+    for k in &land {
+        let t = types.get(k).cloned().unwrap_or_default();
+        S.hexes.insert(k.clone(), Hex { t, n: None });
+    }
+    for k in &sea {
+        S.hexes
+            .insert(k.clone(), Hex { t: "meer".to_string(), n: None });
+    }
+    S.home = home.iter().cloned().collect();
+    let hs: IndexSet<String> = S.home.iter().cloned().collect();
+    let home_islands = home_islands(S, &hs);
+
+    let mut best_num: Option<(IndexMap<String, u32>, Vec<u32>, f64, f64)> = None;
+    let mut fallback: Option<(IndexMap<String, u32>, Vec<u32>, f64, f64)> = None;
+    let mut rotfrei = 0u32;
     for _ in 0..300 {
         let mut nums: IndexMap<String, u32> = IndexMap::new();
         S.num_bag.clear();
@@ -489,32 +562,67 @@ fn generate_once(S: &mut State, n_players: usize, rnd: &mut Rng, settings: &Sett
             };
             nums.insert(k, num);
         }
-        let bad = nums.keys().any(|k| {
-            red(*nums.get(k).unwrap_or(&0))
-                && geom::neighbors(k).iter().any(|n| {
-                    nums.get(n).map(|v| red(*v)).unwrap_or(false)
-                })
+        let bad = nums.iter().any(|(k, n)| {
+            red(*n)
+                && geom::neighbors(k)
+                    .iter()
+                    .any(|x| nums.get(x).map(|v| red(*v)).unwrap_or(false))
         });
-        let done = !bad;
-        best = Some(nums);
-        if done {
+        if bad {
+            fallback = Some((nums, S.num_bag.clone(), f64::INFINITY, 0.0));
+            continue;
+        }
+        rotfrei += 1;
+        for (k, n) in &nums {
+            if let Some(h) = S.hexes.get_mut(k) {
+                h.n = Some(*n);
+            }
+        }
+        let (p, t) = home_resource_pips(S);
+        let min_ratio = (0..5)
+            .filter(|i| t[*i] > 0)
+            .map(|i| p[i] as f64 / t[i] as f64)
+            .fold(f64::INFINITY, f64::min);
+        let cost = start_imbalance(S, n_players, variant, &home_islands, settings.gold_start);
+        let entry = (nums, S.num_bag.clone(), cost, min_ratio);
+        if fallback.as_ref().map(|f| cost < f.2).unwrap_or(true) {
+            fallback = Some(entry.clone());
+        }
+        // Untergrenze 2,5 Pips je Feld (bei höchstens 18 Feldern aus der Tüte automatisch).
+        let floor_ok = (0..5).all(|i| t[i] == 0 || p[i] * 2 >= 5 * t[i]);
+        if floor_ok
+            && best_num
+                .as_ref()
+                .map(|b| (cost, -min_ratio) < (b.2, -b.3))
+                .unwrap_or(true)
+        {
+            best_num = Some(entry);
+        }
+        let gut = best_num.as_ref().map(|b| b.2 <= 1.0).unwrap_or(false);
+        if gut || (best_num.is_some() && rotfrei >= 8) {
             break;
         }
     }
-    let best = best.unwrap_or_default();
-    for k in &land {
-        let t = types.get(k).cloned().unwrap_or_default();
-        let n = best.get(k).copied();
-        S.hexes.insert(k.clone(), Hex { t: t.clone(), n });
-        if t == "wueste" {
-            S.robber = Some(k.clone());
+    let best_cost = if let Some((n, b, c, _)) = best_num {
+        for (k, num) in &n {
+            if let Some(h) = S.hexes.get_mut(k) {
+                h.n = Some(*num);
+            }
         }
-    }
-    for k in &sea {
-        S.hexes
-            .insert(k.clone(), Hex { t: "meer".to_string(), n: None });
-    }
-    S.home = home.iter().cloned().collect();
+        S.num_bag = b;
+        c
+    } else if let Some((n, b, c, _)) = fallback {
+        for (k, num) in &n {
+            if let Some(h) = S.hexes.get_mut(k) {
+                h.n = Some(*num);
+            }
+        }
+        S.num_bag = b;
+        c
+    } else {
+        1e9
+    };
+    S.robber = desert.clone();
 
     // Pirat auf ein Meerfeld in der Nähe der Heimatinseln
     let home_arr: Vec<String> = home.iter().cloned().collect();
@@ -564,6 +672,7 @@ fn generate_once(S: &mut State, n_players: usize, rnd: &mut Rng, settings: &Sett
         }
     }
     S.harbor_kinds = Some(kinds[placed_harbors..].to_vec());
+    best_cost
 }
 
 // ---- Ausgleich der Startecken ------------------------------------------------------------
@@ -576,6 +685,107 @@ fn pips_of(n: Option<u32>) -> u32 {
         }
         _ => 0,
     }
+}
+
+fn res_idx(r: &str) -> usize {
+    RES.iter().position(|x| *x == r).unwrap_or(0)
+}
+
+fn res_terrain(i: usize) -> &'static str {
+    match i {
+        0 => "wald",
+        1 => "huegel",
+        2 => "weide",
+        3 => "acker",
+        _ => "gebirge",
+    }
+}
+
+/// Felderzahl je Rohstoff: proportional zur Landtüte (Holz 4, Lehm 3, Wolle 4, Getreide 4, Erz 3),
+/// ganzzahlig nach größtem Rest, mit Untergrenze `floor`.
+fn quota_counts(t: usize, floor: u32, rnd: &mut Rng) -> [u32; 5] {
+    let w = [4.0f64, 3.0, 4.0, 4.0, 3.0];
+    let f = floor.min((t / 5) as u32);
+    let mut ideal = [0.0f64; 5];
+    let mut c = [0u32; 5];
+    for i in 0..5 {
+        ideal[i] = w[i] * t as f64 / 18.0;
+        c[i] = (ideal[i].floor() as u32).max(f);
+    }
+    let mut sum: u32 = c.iter().sum();
+    while sum > t as u32 {
+        let mut i = 0;
+        for j in 0..5 {
+            if c[j] > c[i] && c[j] > f {
+                i = j;
+            }
+        }
+        if c[i] <= f {
+            break;
+        }
+        c[i] -= 1;
+        sum -= 1;
+    }
+    let mut order: Vec<usize> = (0..5).collect();
+    for i in (1..5).rev() {
+        let j = rnd.below(i + 1);
+        order.swap(i, j);
+    }
+    while sum < t as u32 {
+        let mut best = order[0];
+        let mut best_v = ideal[best] - c[best] as f64;
+        for &i in &order[1..] {
+            let v = ideal[i] - c[i] as f64;
+            if v > best_v + 1e-9 {
+                best = i;
+                best_v = v;
+            }
+        }
+        c[best] += 1;
+        sum += 1;
+    }
+    c
+}
+
+fn lege_quoten(
+    slots: &[String],
+    counts: &[u32; 5],
+    types: &mut IndexMap<String, String>,
+    rnd: &mut Rng,
+) {
+    let mut vals: Vec<String> = Vec::new();
+    for i in 0..5 {
+        for _ in 0..counts[i] {
+            vals.push(res_terrain(i).to_string());
+        }
+    }
+    let mut slots = slots.to_vec();
+    for i in (1..slots.len()).rev() {
+        let j = rnd.below(i + 1);
+        slots.swap(i, j);
+    }
+    for i in (1..vals.len()).rev() {
+        let j = rnd.below(i + 1);
+        vals.swap(i, j);
+    }
+    for (k, t) in slots.into_iter().zip(vals) {
+        types.insert(k, t);
+    }
+}
+
+fn home_resource_pips(S: &State) -> ([u32; 5], [u32; 5]) {
+    let mut p = [0u32; 5];
+    let mut t = [0u32; 5];
+    for k in &S.home {
+        if let Some(h) = S.hexes.get(k) {
+            if let Some(r) = rules::terrain_res(&h.t) {
+                let i = res_idx(r);
+                p[i] += pips_of(h.n);
+                t[i] += 1;
+            }
+        }
+    }
+    (p, t)
 }
 
 pub fn touches_gold(S: &State, v: &str) -> bool {
@@ -660,7 +870,7 @@ fn start_imbalance(
     let score: Vec<f64> = (0..n).map(|p| total[p] as f64 + 2.0 * have[p].len() as f64).collect();
     let mut cost = score.iter().cloned().fold(f64::NEG_INFINITY, f64::max)
         - score.iter().cloned().fold(f64::INFINITY, f64::min);
-    cost += 4.0 * have.iter().filter(|h| h.len() < 3).count() as f64;
+    cost += 4.0 * have.iter().filter(|h| h.len() < 4).count() as f64;
     let min_total = total.iter().copied().min().unwrap_or(0);
     cost += 0.5 * (12.0 - min_total as f64).max(0.0);
     if variant == "inseln" {
@@ -742,15 +952,10 @@ pub fn generate(S: &mut State, n_players: usize, rnd: &mut Rng, settings: &Setti
     let variant = settings.variant.as_str();
     let mut best: Option<BoardParts> = None;
     let mut best_cost = f64::INFINITY;
-    for _ in 0..40 {
-        generate_once(S, n_players, rnd, settings);
-        let hs: IndexSet<String> = S.home.iter().cloned().collect();
-        let islands = if !S.hexes.is_empty() {
-            home_islands(S, &hs)
-        } else {
-            Vec::new()
-        };
-        let cost = start_imbalance(S, n_players, variant, &islands, settings.gold_start);
+    // Die Zahlen werden je Gelände bereits aus bis zu acht Verteilungen gewählt; wenige Geländevarianten genügen.
+    let versuche = if variant == "inseln" { 3 } else { 2 };
+    for _ in 0..versuche {
+        let cost = generate_once(S, n_players, rnd, settings);
         if cost < best_cost {
             best_cost = cost;
             best = Some(BoardParts::take(S));

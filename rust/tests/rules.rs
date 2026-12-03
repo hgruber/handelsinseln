@@ -863,6 +863,77 @@ fn alle_varianten_erzeugen_ein_spielbares_brett() {
     }
 }
 
+#[test]
+fn brettgenerierung_verteilt_rohstoffe_fair() {
+    let res = ["holz", "lehm", "wolle", "getreide", "erz"];
+    let pips = |n: Option<u32>| match n {
+        Some(n) if n > 0 => 6 - (7i32 - n as i32).abs() as u32,
+        _ => 0,
+    };
+    for variant in ["klassisch", "nebel", "inseln", "archipel"] {
+        for n in 2..=4usize {
+            for seed in 0..10u32 {
+                let set = Settings {
+                    variant: variant.to_string(),
+                    planned_players: n as u32,
+                    ..Settings::default()
+                };
+                let mut state = State::empty(set.clone());
+                let mut rnd = Rng::seeded(seed);
+                board::generate(&mut state, n, &mut rnd, &set);
+                let mut p = [0u32; 5];
+                let mut f = [0u32; 5];
+                for k in &state.home {
+                    if let Some(h) = state.hexes.get(k) {
+                        if let Some(r) = handelsinseln::rules::terrain_res(&h.t) {
+                            let i = res.iter().position(|x| *x == r).unwrap();
+                            p[i] += pips(h.n);
+                            f[i] += 1;
+                        }
+                    }
+                }
+                for i in 0..5 {
+                    let min = if variant == "inseln" { 1 } else { 2 };
+                    assert!(
+                        f[i] >= min,
+                        "{variant} {n}p seed {seed}: {} hat nur {} Felder",
+                        res[i], f[i]
+                    );
+                    assert!(
+                        p[i] * 2 >= 5 * f[i],
+                        "{variant} {n}p seed {seed}: {} hat {} Pips auf {} Feldern",
+                        res[i], p[i], f[i]
+                    );
+                }
+                if variant == "inseln" {
+                    // Jede Heimatinsel muss jeden Rohstoff mindestens einmal anbieten.
+                    for k in &state.home {
+                        let isl = board::island(&state, k);
+                        if !isl.iter().all(|x| state.home.contains(x)) {
+                            continue;
+                        }
+                        let mut fi = [0u32; 5];
+                        for hk in &isl {
+                            if let Some(h) = state.hexes.get(hk) {
+                                if let Some(r) = handelsinseln::rules::terrain_res(&h.t) {
+                                    fi[res.iter().position(|x| *x == r).unwrap()] += 1;
+                                }
+                            }
+                        }
+                        for i in 0..5 {
+                            assert!(
+                                fi[i] >= 1,
+                                "inseln {n}p seed {seed}: Insel ohne {}",
+                                res[i]
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 fn tisch_anker(list: &[(usize, &str)]) -> BTreeMap<usize, String> {
     list.iter().map(|(p, s)| (*p, s.to_string())).collect()
 }
@@ -999,6 +1070,9 @@ fn auto_ablauf_wartet_bei_spielbarer_alchemie() {
     assert!(!g.S.ts.rolled, "mit spielbarer Alchemie wartet der Auto-Wurf");
     g.act(0, &json!({ "type": "roll" })).unwrap();
     assert!(g.S.ts.rolled, "selbst würfeln ist dann erlaubt");
+    // Ein Wurf kann eine 7 sein; der Test prüft nur den Auto-Wurf, nicht den Räuberzug.
+    g.S.ts = TurnState::default();
+    g.S.pend = Pending::default();
     // Frisch gekaufte Alchemie hält nicht an; danach würfelt der Server wieder selbst
     g.S.ts.rolled = false;
     g.pl_mut(0).dev[0].bought = 3;
