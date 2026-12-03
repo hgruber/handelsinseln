@@ -411,11 +411,11 @@
     o.style.setProperty('--pc', colorOf(d.by));
     o.innerHTML = `<div class="ds-card">${Art.dev(d.type, 140)}<b>${esc(Art.DEV_NAMES[d.type])}</b></div><div class="ds-who">${esc(p ? p.name : '')}</div>`;
     document.body.appendChild(o);
-    if (autoFlow() || st.watch) setTimeout(() => o.remove(), 2000); // Zuschauer-Bildschirm: niemand klickt
-    else { o.classList.add('manual'); o.insertAdjacentHTML('beforeend', '<div class="ds-hint">Klicken zum Schließen</div>'); o.addEventListener('click', () => o.remove()); }
+    setTimeout(() => o.remove(), 2000); // Standardzeit; im manuellen Ablauf weiterhin per Klick früher schließbar
+    if (!(autoFlow() || st.watch)) { o.classList.add('manual'); o.insertAdjacentHTML('beforeend', '<div class="ds-hint">Klicken zum Schließen</div>'); o.addEventListener('click', () => o.remove()); }
   }
 
-  // Feststehende Spielreihenfolge als Info-Fenster für alle (Auto: kurz, Manuell: bis zum Klick)
+  // Feststehende Spielreihenfolge als Info-Fenster für alle (Standardzeit; Klick schließt früher)
   function showOrder(o) {
     if (!o) { st.orderSeen = st.orderSeen || 0; return; }
     if (st.orderSeen === undefined) { st.orderSeen = o.id; return; }
@@ -426,8 +426,8 @@
     const el = document.createElement('div'); el.className = 'devshow ordshow';
     el.innerHTML = `<div class="ds-card ord"><b>Spielreihenfolge</b><ol>${o.order.map((pid) => `<li style="--pc:${colorOf(pid)}">${avatar(pid, 34)}<span>${esc(v.players[pid] ? v.players[pid].name : '')}</span></li>`).join('')}</ol></div>`;
     document.body.appendChild(el);
-    if (autoFlow() || st.watch) setTimeout(() => el.remove(), 3500);
-    else { el.classList.add('manual'); el.insertAdjacentHTML('beforeend', '<div class="ds-hint">Klicken zum Schließen</div>'); el.addEventListener('click', () => el.remove()); }
+    setTimeout(() => el.remove(), 3500); // Standardzeit; im manuellen Ablauf weiterhin per Klick früher schließbar
+    if (!(autoFlow() || st.watch)) { el.classList.add('manual'); el.insertAdjacentHTML('beforeend', '<div class="ds-hint">Klicken zum Schließen</div>'); el.addEventListener('click', () => el.remove()); }
   }
 
   // ======================================================================================
