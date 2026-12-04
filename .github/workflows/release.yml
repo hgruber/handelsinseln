@@ -19,7 +19,12 @@ jobs:
           VER="${GITHUB_REF_NAME#v}"
           awk -v v="$VER" '$0 ~ "^## \\[" v "\\]" {on=1; next} on && /^## \[/ {exit} on' CHANGELOG.md > notes.md
           test -s notes.md || echo "Keine CHANGELOG-Notizen für $VER." > notes.md
-      - name: GitHub-Release anlegen
+      - name: GitHub-Release anlegen oder aktualisieren
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" --title "Die Handelsinseln ${GITHUB_REF_NAME#v}" --notes-file notes.md --verify-tag
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release edit "$GITHUB_REF_NAME" --title "Die Handelsinseln ${GITHUB_REF_NAME#v}" --notes-file notes.md
+          else
+            gh release create "$GITHUB_REF_NAME" --title "Die Handelsinseln ${GITHUB_REF_NAME#v}" --notes-file notes.md --verify-tag
+          fi
