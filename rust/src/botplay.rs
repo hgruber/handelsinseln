@@ -75,6 +75,8 @@ pub struct BotParams {
     pub robber_own: f64,
     pub robber_lead: f64,
     pub robber_cards: f64,
+    /// Raubziel nach dem öffentlichen Kartenwissen wählen statt nur nach der Kartenzahl.
+    pub raub_wissen: bool,
     pub road_chase: f64,
     pub road_val: f64,
     pub road_factor: f64,
@@ -86,6 +88,8 @@ pub struct BotParams {
     pub exp_factor: f64,
     pub city_base: f64,
     pub settlement_base: f64,
+    /// Gewicht, mit dem ein durch die eigene Siedlung blockierter Gegnerplatz zählt.
+    pub deny_w: f64,
 }
 
 impl Default for BotParams {
@@ -1017,12 +1021,36 @@ pub fn bot_play_with(
     }
     if step == "steal" {
         let list = narr(&legal, "steal");
-        let best = best_of(&list, |x| {
-            v.get("players")
-                .and_then(|a| a.get(*x))
-                .map(|q| num(q, "resCount") * (num(q, "vp") + 1.0))
-                .unwrap_or(0.0)
-        });
+        let best = if params.raub_wissen {
+            // Erwartungswert der gezogenen Karte: Das öffentliche Wissen schätzt, wie viele
+            // Karten welcher Rohstoff bei jedem Ziel liegen; `kartenwert` sagt, wie sehr
+            // eine Karte dem eigenen Vorhaben hilft. Der VP-Faktor bevorzugt den Führenden.
+            best_of(&list, |x| {
+                let b = gelernt.get(*x).copied().unwrap_or([0.0; 5]);
+                let sum: f64 = b.iter().sum();
+                if sum <= 0.0 {
+                    return 0.0;
+                }
+                let ev: f64 = RES
+                    .iter()
+                    .enumerate()
+                    .map(|(i, r)| (b[i] / sum) * (0.1 + kartenwert(r)))
+                    .sum();
+                let vp = v
+                    .get("players")
+                    .and_then(|a| a.get(*x))
+                    .map(|q| num(q, "vp"))
+                    .unwrap_or(0.0);
+                ev * (vp + 1.0)
+            })
+        } else {
+            best_of(&list, |x| {
+                v.get("players")
+                    .and_then(|a| a.get(*x))
+                    .map(|q| num(q, "resCount") * (num(q, "vp") + 1.0))
+                    .unwrap_or(0.0)
+            })
+        };
         if let Some(t) = best {
             return act(game, pid, &bm, serde_json::json!({"type": "steal", "target": t}));
         }
@@ -1174,8 +1202,55 @@ pub fn bot_play_with(
     if afford.get("settlement").and_then(|x| x.as_bool()) == Some(true) {
         let spots = sarr(&legal, "settlement");
         if !spots.is_empty() {
-            if let Some(x) = best_of(&spots, |x| vscore(game, x)) {
-                let u = params.settlement_base + vscore(game, &x) * 0.05;
+            // Blockierwert: Was nimmt die eigene Siedlung einem Gegner an bestem freien Platz weg?
+            // Nur öffentliche Informationen: Produktion der Gegner, freie Kreuzungen, Häfen.
+            let ctx: Vec<(IndexMap<String, f64>, IndexSet<String>, bool)> = if params.deny_w > 0.0 {
+                (0..game.S.players.len())
+                    .filter(|q| *q != pid && !game.S.players.get(*q).map(|p| p.left).unwrap_or(false))
+                    .map(|q| {
+                        let prod_q: IndexMap<String, f64> = RES
+                            .iter()
+                            .enumerate()
+                            .map(|(i, r)| (r.to_string(), prod_all[q][i]))
+                            .collect();
+                        let has_q: IndexSet<String> = RES
+                            .iter()
+                            .enumerate()
+                            .filter(|(i, _)| prod_all[q][*i] > 0.0)
+                            .map(|(_, r)| (*r).to_string())
+                            .collect();
+                        let gold_q = game.S.verts.iter().any(|(k, b)| {
+                            b.p == q
+                                && geom::vert_hexes(k).iter().any(|h| {
+                                    game.S.hexes.get(h).map(|x| x.t == "gold").unwrap_or(false)
+                                })
+                        });
+                        (prod_q, has_q, gold_q)
+                    })
+                    .collect()
+            } else {
+                Vec::new()
+            };
+            let deny = |x: &str| -> f64 {
+                if ctx.is_empty() {
+                    return 0.0;
+                }
+                let mut blocked: Vec<String> = vec![x.to_string()];
+                blocked.extend(geom::vert_neighbors(x));
+                let mut best: f64 = 0.0;
+                for (prod_q, has_q, gold_q) in &ctx {
+                    for y in &blocked {
+                        if !free_spot(game, y) {
+                            continue;
+                        }
+                        best = best.max(vscore_with(game, y, prod_q, has_q, *gold_q));
+                    }
+                }
+                best
+            };
+            if let Some(x) = best_of(&spots, |x| vscore(game, x) + params.deny_w * deny(x)) {
+                let u = params.settlement_base
+                    + (vscore(game, &x) + params.deny_w * deny(&x)) * 0.05;
                 opts.push(("build_settlement".into(), serde_json::json!({"v": x}), u));
             }
         }

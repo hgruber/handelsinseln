@@ -114,6 +114,7 @@
   "robber_own": 1.4413250331680203,
   "robber_lead": 1.7791691926970319,
   "robber_cards": 0.12701033130073125,
+  "raub_wissen": false,
   "road_chase": 3.18964596376688,
   "road_val": 1.5036333264260227,
   "road_factor": 0.6508162445376898,
@@ -124,5 +125,6 @@
   "harbor_same": 0.1701440084807947,
   "exp_factor": 0.9200154548265862,
   "city_base": 11.30835608968118,
-  "settlement_base": 10.625578453600667
+  "settlement_base": 10.625578453600667,
+  "deny_w": 0.0
 }

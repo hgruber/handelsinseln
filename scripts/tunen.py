@@ -60,6 +60,7 @@ BOUNDS = {
     "exp_factor": (0.0, 3.0),
     "city_base": (5.0, 20.0),
     "settlement_base": (5.0, 20.0),
+    "deny_w": (0.0, 2.0),
 }
 
 

@@ -11,6 +11,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 ### Hinzugefügt
 - **Arena mit Parameterdateien und maschinenlesbarer Ausgabe:** Jeder Platz kann mit `typ@datei.json` eigene Strategieparameter laden; `--params-dump` gibt die Standardwerte aus, `--jobs N` begrenzt die Threads, `--json` liefert Siegquoten samt 95-%-Bereich. `--zeitlimit SEK` bricht zähe Partien ab und die Ausgabe nennt die längste Partie samt Aktionen; ohne Grenze blockierte ein einzelnes zähes Spiel die ganze Auswertung. Ein Rauchtest in der CI spielt 40 Partien.
 - **Tuner für Bot-Parameter:** `scripts/tunen.py` optimiert die numerischen Strategieparameter per SPSA gegen einen festen Champion; beide Störungen spielen dieselben Seeds und laufen parallel mit je der halben Thread-Zahl. Zähe Partien werden nach `--zeitlimit` abgebrochen und als Niederlage gewertet. Die Startwerte stehen in `rust/src/bot-params.json`. Auf dem Threadripper (24 Threads) sind rund 26.000 Partien in einer halben Stunde möglich.
+- **Raubziel nach Kartenwissen (Schalter, Standard aus):** Ist `raub_wissen` gesetzt, wählt der Bot beim Stehlen das Ziel nach dem erwarteten Wert der gezogenen Karte für sein eigenes Vorhaben; der Führende bleibt bevorzugt. Im A/B über 10.000 Partien war der Unterschied neutral (25,1 % gegen 25,0 %), daher bleibt der Schalter aus.
+- **Blockiersiedlung (Schalter, Standard aus):** Bei aktiviertem `deny_w` bewertet der Bot beim Siedlungsbau mit, welche freien Plätze er Gegnern wegnimmt; die Bewertung nutzt nur die öffentlichen Erträge der Gegner. Im A/B über 30.000 Partien war der Unterschied neutral (25,1 % gegen 25,0 %), daher bleibt der Schalter aus.
 
 ## [1.2.6] - 2026-12-06
 
