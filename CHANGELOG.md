@@ -4,6 +4,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
 ## [Unveröffentlicht]
 
+## [1.2.7] - 2026-12-06
+
 ### Geändert
 - **Bot-Strategie getunt:** Die numerischen Strategieparameter (Grundstile, Zielvorlieben, Handels-, Räuber- und Straßenbewertung) wurden per SPSA über 100 Iterationen gegen den bisherigen Stand optimiert. Der neue Stand gewinnt 29,6 % gegen den bisherigen Champion (95-%-Bereich 28,3–30,9 %; fair wären 25 %) und im normalen Live-Verhalten 28,3 % gegen 23,9 % je altem Platz. Gegen den eingefrorenen Vor-Tuning-Stand sind es 35,3 % gegen 21,6 % je Platz. Die Werte stehen in `rust/src/bot-params.json` und sind ins Binary eingebettet; der alte Stand liegt als `scripts/bot-params-alt.json` bei, `--params-dump` gibt die Werte aus.
 - **Bot-Stufen leicht/mittel/stark neu eingestellt:** Die Zufallsanteile der beiden schwächeren Stufen wurden von 0,5/0,2 auf 0,35/0,10 gesenkt. Im 3er-Feld (zwei Läufe zu je 5.000 Partien) gewinnt leicht rund 8 %, mittel rund 34 %, stark rund 57 %; mit den alten Werten (10.000 Partien) waren es 4,3/24,9/70,8 %. Die Werte stehen in `rust/src/bot-params.json`; `scripts/vergleich.py --stufen` misst sie.
