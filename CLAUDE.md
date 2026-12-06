@@ -26,8 +26,10 @@ podman build -f Containerfile.pi -t localhost/handelsinseln:latest .   # Raspber
 node scripts/rohstoffe.js <Name>   # Testhilfe: Spieler bekommt je 20 Rohstoffe (beendet den Server mit DATA_DIR)
 rust/target/release/spiele [--alle]   # Übersicht: Lobby, laufende, pausierte und beendete Partien (DATA_DIR, nur lesend)
 rust/target/release/admin hinzu "<vier Wörter>"   # Spielerpass für die Verwaltung (/verwaltung.html) freischalten (DATA_DIR; liste, entfernen)
-rust/target/release/arena --partien 600 --spieler baumeister,haendler,ritter   # Bot-Arena: Siegquoten ohne Server (--help, --json, --jobs, typ@datei.json)
+rust/target/release/arena --partien 600 --spieler baumeister,haendler,ritter   # Bot-Arena: Siegquoten ohne Server (--help, --json, --jobs, --export, typ@datei.json)
 python3 scripts/tunen.py --champion rust/src/bot-params.json --ausgang /tmp/getunt.json   # SPSA-Tuning gegen Champion (--help)
+python3 scripts/vergleich.py --partien 5000   # neu gegen alt und --stufen (leicht/mittel/stark) vergleichen
+python3 scripts/value_net.py --csv daten.csv --out value-net   # Value-Net aus arena --export trainieren (PyTorch)
 ```
 
 CI: `.github/workflows/tests.yml` (Rust bauen, schnell → voll mit Playwright; nachts `PLAY_SECS=120`);

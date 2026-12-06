@@ -101,8 +101,9 @@ def tunable(path):
         return False
     if parts[-1] == "offers":
         return False
-    # Wirken nur beim Standard-Bot (style None); der Kandidat spielt mit festem Stil.
-    if parts[-1] in ("setup_zufall", "lage_zufall"):
+    # Wirken nur beim Standard-Bot (style None) bzw. nur für die Stufen leicht/mittel;
+    # der Kandidat spielt mit festem Stil und der Stufe stark.
+    if parts[-1] in ("setup_zufall", "lage_zufall", "noise_leicht", "noise_mittel"):
         return False
     return True
 

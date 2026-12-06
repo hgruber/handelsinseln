@@ -62,6 +62,10 @@ pub struct BotParams {
     pub style: Option<[f64; 3]>,
     pub setup_zufall: f64,
     pub lage_zufall: f64,
+    /// Zufallsanteil der Stufe leicht (Wahrscheinlichkeit für den einfachen Testspieler).
+    pub noise_leicht: f64,
+    /// Zufallsanteil der Stufe mittel.
+    pub noise_mittel: f64,
     pub nutzen_neben: f64,
     pub goal_wait: f64,
     pub trade_gain: f64,
@@ -287,8 +291,8 @@ pub fn bot_play_with(
     }
     // Bot-Stärke: auf leicht/mittel trifft ein Teil der Entscheidungen der einfache Testspieler (bot.rs).
     let noise = match game.pl(pid).bot_level.as_deref().unwrap_or("stark") {
-        "leicht" => 0.5,
-        "mittel" => 0.2,
+        "leicht" => params.noise_leicht,
+        "mittel" => params.noise_mittel,
         _ => 0.0,
     };
     if noise > 0.0 && r(rnd) < noise {

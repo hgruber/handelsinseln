@@ -7,14 +7,21 @@
 //! jeder Bot würfelt seinen Spielstil je Partie neu.
 //! Die Sitzreihenfolge rotiert von Partie zu Partie, damit kein Typ dauerhaft beginnt.
 //! `--regeln` ist ein Einstellungs-Patch wie in der Lobby, z. B. '{"variant":"nebel"}'.
+//! `--export DATEI` schreibt je Zug des aktiven Spielers eine Merkmalszeile mit dem
+//! späteren Spielausgang (CSV, für das Value-Net); es werden nur Informationen der
+//! eigenen Sicht und das öffentliche Kartenwissen verwendet.
 #![allow(non_snake_case)]
 
+use std::fs::File;
+use std::io::{BufWriter, Write};
 use std::sync::{Arc, Mutex};
 
 use handelsinseln::bot::bot_act;
 use handelsinseln::botplay::{bot_play_with, BotParams};
 use handelsinseln::game::Game;
+use handelsinseln::geom;
 use handelsinseln::rng::Rng;
+use handelsinseln::rules::{terrain_res, RES};
 use handelsinseln::wissen::hand_karten;
 use indexmap::IndexMap;
 use serde_json::Value;
@@ -22,6 +29,186 @@ use serde_json::Value;
 const COLORS: [&str; 6] = ["rot", "blau", "orange", "weiss", "gruen", "violett"];
 const MAX_AKTIONEN: u32 = 30_000;
 const TAKT_MS: i64 = 800;
+
+/// Value-Net-Ausgabe: eine CSV-Zeile je Zug des aktiven Spielers. Der Kopf entsteht
+/// beim ersten Satz, damit die Merkmalszahl nur an einer Stelle gepflegt werden muss.
+struct Export {
+    w: BufWriter<File>,
+    kopf: bool,
+    nf: Option<usize>,
+}
+
+fn pips(n: Option<u32>) -> f64 {
+    match n {
+        Some(n) if n > 0 => 6.0 - (7.0 - n as f64).abs(),
+        _ => 0.0,
+    }
+}
+fn ridx(r: &str) -> usize {
+    RES.iter().position(|x| *x == r).unwrap_or(0)
+}
+fn fnum(v: &Value, k: &str) -> f64 {
+    v.get(k).and_then(|x| x.as_f64()).unwrap_or(0.0)
+}
+fn fbool(v: &Value, k: &str) -> f64 {
+    if v.get(k).and_then(|x| x.as_bool()) == Some(true) { 1.0 } else { 0.0 }
+}
+fn fhget(h: &Value, r: &str) -> f64 {
+    h.get(r).and_then(|x| x.as_f64()).unwrap_or(0.0)
+}
+
+/// Öffentliche Erträge eines Spielers je Rohstoff (wie in `botplay`, für Merkmale).
+fn prod_of(game: &Game, q: usize) -> [f64; 5] {
+    let mut out = [0.0; 5];
+    for (k, b) in &game.S.verts {
+        if b.p != q {
+            continue;
+        }
+        let mult = if b.k == "c" { 2.0 } else { 1.0 };
+        for h in geom::vert_hexes(k) {
+            let hx = match game.S.hexes.get(&h) {
+                Some(hx) => hx,
+                None => continue,
+            };
+            if let Some(r) = terrain_res(&hx.t) {
+                out[ridx(r)] += pips(hx.n) * mult;
+            } else if hx.t == "gold" {
+                for x in out.iter_mut() {
+                    *x += pips(hx.n) * mult / 5.0;
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Merkmale aus der Sicht von `pid`: nur eigene Hand/Entwicklungskarten und öffentliche
+/// Angaben (Bauten, Erträge, Handkartenzahlen, Bank) sowie das öffentliche Kartenwissen.
+fn features(game: &Game, v: &Value, pid: usize) -> Vec<f64> {
+    let mut f = Vec::with_capacity(200);
+    let win = fnum(v, "winPoints").max(1.0);
+    let players = v.get("players").and_then(|x| x.as_array()).cloned().unwrap_or_default();
+    let n = players.len();
+    let me = players.get(pid).cloned().unwrap_or(Value::Null);
+    let my_prod = prod_of(game, pid);
+    let my_prod_sum: f64 = my_prod.iter().sum();
+    let current = game.S.sbp.as_ref().and_then(|s| s.pid).unwrap_or(game.S.turn);
+
+    f.push(game.S.turn_no as f64 / 100.0);
+    f.push(n as f64 / 6.0);
+    f.push(win / 30.0);
+    f.push(fnum(&me, "vp") / win);
+    f.push(fnum(&me, "resCount") / 10.0);
+    f.push(fnum(&me, "devCount") / 5.0);
+    f.push(my_prod_sum / 40.0);
+    let opp_vp: Vec<f64> = (0..n).filter(|q| *q != pid).map(|q| fnum(&players[q], "vp")).collect();
+    let max_opp = opp_vp.iter().copied().fold(0.0, f64::max);
+    let mean_opp = if opp_vp.is_empty() { 0.0 } else { opp_vp.iter().sum::<f64>() / opp_vp.len() as f64 };
+    f.push(max_opp / win);
+    f.push(mean_opp / win);
+    let leaders = (0..n).filter(|q| *q != pid && fnum(&players[*q], "vp") >= win - 2.0).count();
+    f.push(leaders as f64 / 6.0);
+    f.push(current as f64 / 6.0);
+    let robber_pips = |q: usize| -> f64 {
+        if let Some(h) = &game.S.robber {
+            if game.S.verts.iter().any(|(k, b)| b.p == q && geom::vert_hexes(k).contains(h)) {
+                return game.S.hexes.get(h).map(|x| pips(x.n)).unwrap_or(0.0);
+            }
+        }
+        0.0
+    };
+    let leader = (0..n).max_by(|a, b| {
+        fnum(&players[*a], "vp")
+            .partial_cmp(&fnum(&players[*b], "vp"))
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+    f.push(robber_pips(pid) / 12.0);
+    f.push(leader.map(|q| robber_pips(q)).unwrap_or(0.0) / 12.0);
+    f.push(game.S.dice.map(|(a, b)| (a + b) as f64).unwrap_or(0.0) / 12.0);
+    f.push(if game.S.settings.variant == "klassisch" { 1.0 } else { 0.0 });
+    f.push(fbool(&me, "hasLongest"));
+    f.push(fbool(&me, "hasLargest"));
+
+    let hand = v
+        .get("me")
+        .and_then(|m| m.get("hand"))
+        .cloned()
+        .unwrap_or_else(|| Value::Object(Default::default()));
+    for r in RES {
+        f.push(fhget(&hand, r) / 5.0);
+    }
+    for x in my_prod {
+        f.push(x / 30.0);
+    }
+    let dev_playable = v
+        .get("me")
+        .and_then(|m| m.get("dev"))
+        .and_then(|d| d.as_array())
+        .map(|a| {
+            a.iter()
+                .filter(|x| x.get("playable").and_then(|z| z.as_bool()) == Some(true))
+                .count()
+        })
+        .unwrap_or(0);
+    f.push(dev_playable as f64 / 5.0);
+    let stock = v
+        .get("bank")
+        .and_then(|b| b.get("stock"))
+        .cloned()
+        .unwrap_or_else(|| Value::Object(Default::default()));
+    for r in RES {
+        f.push(fhget(&stock, r).min(10.0) / 10.0);
+    }
+
+    // Gebäude je Spieler (öffentlich) einmal zählen.
+    let mut sets = [0.0f64; 6];
+    let mut cities = [0.0f64; 6];
+    let mut roads = [0.0f64; 6];
+    let mut ships = [0.0f64; 6];
+    for (_, b) in &game.S.verts {
+        if b.p < 6 {
+            if b.k == "c" { cities[b.p] += 1.0 } else { sets[b.p] += 1.0 }
+        }
+    }
+    for (_, b) in &game.S.edges {
+        if b.p < 6 {
+            if b.k == "r" { roads[b.p] += 1.0 } else { ships[b.p] += 1.0 }
+        }
+    }
+    for q in 0..6 {
+        if q < n {
+            let p = &players[q];
+            let prod = prod_of(game, q);
+            let w = game.S.wissen.hand.get(q).copied().unwrap_or([0.0; 5]);
+            f.push(fnum(p, "vp") / win);
+            f.push(fnum(p, "resCount") / 10.0);
+            f.push(fnum(p, "devCount") / 5.0);
+            f.push(fnum(p, "walls") / 5.0);
+            f.push(fnum(p, "knightsPlayed") / 5.0);
+            f.push(fnum(p, "longestRoute") / 15.0);
+            f.push(if current == q { 1.0 } else { 0.0 });
+            f.push(if q == pid { 1.0 } else { 0.0 });
+            f.push(fbool(p, "gone"));
+            f.push(fbool(p, "hasLongest"));
+            f.push(fbool(p, "hasLargest"));
+            f.push(sets[q] / 5.0);
+            f.push(cities[q] / 5.0);
+            f.push(roads[q] / 15.0);
+            f.push(ships[q] / 15.0);
+            for x in prod {
+                f.push(x / 30.0);
+            }
+            for x in w {
+                f.push(x / 10.0);
+            }
+        } else {
+            for _ in 0..25 {
+                f.push(0.0);
+            }
+        }
+    }
+    f
+}
 
 #[derive(Default)]
 struct Bucket {
@@ -335,6 +522,7 @@ fn partie(
     regeln: &Value,
     messen: bool,
     zeitlimit_ms: u64,
+    export: Option<&Arc<Mutex<Export>>>,
 ) -> Result<Ergebnis, String> {
     let rnd = Arc::new(Mutex::new(Rng::seeded(seed)));
     let mut wissen = WissenWert::default();
@@ -368,6 +556,8 @@ fn partie(
     let mut now: i64 = 1_000_000;
     let mut aktionen = 0u32;
     let mut leer = 0u32;
+    let mut export_rows: Vec<(usize, u64, Vec<f64>)> = Vec::new();
+    let mut letzte_export_runde: u64 = 0;
     while g.S.phase != "ended" {
         // Ein zähes Spiel darf die ganze Auswertung nicht blockieren (Tuning mit fester Wanduhr).
         if zeitlimit_ms > 0 && start.elapsed().as_millis() as u64 > zeitlimit_ms {
@@ -377,6 +567,20 @@ fn partie(
         for (pid, t) in typen.iter().enumerate() {
             if g.S.phase == "ended" {
                 break;
+            }
+            // Value-Net: je Zug des aktiven Spielers eine Momentaufnahme vor der ersten Aktion.
+            if export.is_some()
+                && g.S.phase == "main"
+                && g.S.turn == pid
+                && g.S.sbp.is_none()
+                && g.S.turn_no != letzte_export_runde
+            {
+                g.wissen_vorbereiten();
+                let vv = g.view(Some(pid));
+                if vv.get("step").and_then(|s| s.as_str()) == Some("roll") {
+                    export_rows.push((pid, g.S.turn_no, features(&g, &vv, pid)));
+                    letzte_export_runde = g.S.turn_no;
+                }
             }
             // Auto-Modus: der Server erledigt die Pflichten selbst (wie bei Abwesenden).
             let r = match t.base.as_str() {
@@ -409,6 +613,34 @@ fn partie(
         }
         if aktionen > MAX_AKTIONEN {
             return Err("zu viele Aktionen".into());
+        }
+    }
+    if let Some(out) = export {
+        let win_pts = g.S.settings.win_points as f64;
+        let winner = g.S.winner;
+        let mut w = out.lock().unwrap();
+        for (pid, turn, feats) in export_rows {
+            if !w.kopf {
+                write!(w.w, "game,pid,turn,y_win,y_vp").map_err(|e| e.to_string())?;
+                for i in 0..feats.len() {
+                    write!(w.w, ",f{i}").map_err(|e| e.to_string())?;
+                }
+                writeln!(w.w).map_err(|e| e.to_string())?;
+                w.kopf = true;
+                w.nf = Some(feats.len());
+            }
+            if let Some(nf) = w.nf {
+                if nf != feats.len() {
+                    return Err(format!("Merkmalszahl {nf} != {}", feats.len()));
+                }
+            }
+            let y_win = if winner == Some(pid) { 1.0 } else { 0.0 };
+            let y_vp = (g.vp(pid) + g.hidden_vp(pid) as i64) as f64 / win_pts.max(1.0);
+            write!(w.w, "{seed},{pid},{turn},{y_win:.1},{y_vp:.6}").map_err(|e| e.to_string())?;
+            for x in feats {
+                write!(w.w, ",{x:.6}").map_err(|e| e.to_string())?;
+            }
+            writeln!(w.w).map_err(|e| e.to_string())?;
         }
     }
     Ok(Ergebnis {
@@ -453,6 +685,7 @@ fn main() {
     let mut json = false;
     let mut jobs_max = 0usize;
     let mut zeitlimit: u64 = 0;
+    let mut export_pfad: Option<String> = None;
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mut i = 0;
     let wert = |i: usize| -> String {
@@ -485,15 +718,17 @@ fn main() {
             "--regeln" => regeln = serde_json::from_str(&wert(i)).expect("--regeln: JSON erwartet"),
             "--jobs" => jobs_max = wert(i).parse().expect("--jobs: Zahl erwartet"),
             "--zeitlimit" => zeitlimit = wert(i).parse().expect("--zeitlimit: Sekunden erwartet"),
+            "--export" => export_pfad = Some(wert(i)),
             "-h" | "--help" => {
                 println!(
-                    "Aufruf: arena [--partien N] [--seed S] [--spieler a,b,c] [--regeln JSON] [--jobs N] [--zeitlimit SEK] [--json] [--wissen] [--params-dump]"
+                    "Aufruf: arena [--partien N] [--seed S] [--spieler a,b,c] [--regeln JSON] [--jobs N] [--zeitlimit SEK] [--json] [--export DATEI] [--wissen] [--params-dump]"
                 );
                 println!("Typen: baumeister, haendler, ritter, test, auto; Stärke je Platz mit typ/stufe (leicht, mittel, stark).");
                 println!("Parameter je Platz mit typ@datei.json (z. B. ritter@champion.json); --params-dump gibt die Standardwerte aus.");
                 println!("Ein Typ darf mehrfach vorkommen. --wissen prüft das öffentliche Kartenwissen gegen die echten Hände.");
                 println!("--json gibt eine maschinenlesbare Zusammenfassung mit 95-%-Bereich aus.");
                 println!("--zeitlimit bricht zähe Partien nach SEK Sekunden ab (0 = ohne Grenze; gut fürs Tuning).");
+                println!("--export schreibt je Zug eine Merkmalszeile mit Spielausgang als CSV (Value-Net).");
                 return;
             }
             other => {
@@ -519,10 +754,18 @@ fn main() {
         std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1)
     }
     .min(partien.max(1) as usize);
+    let export: Option<Arc<Mutex<Export>>> = export_pfad.map(|p| {
+        let file = File::create(&p).unwrap_or_else(|e| {
+            eprintln!("--export {p}: {e}");
+            std::process::exit(2)
+        });
+        Arc::new(Mutex::new(Export { w: BufWriter::new(file), kopf: false, nf: None }))
+    });
     let naechste = Arc::new(Mutex::new(0u32));
     let laeufe: Vec<_> = (0..jobs)
         .map(|_| {
-            let (basis, regeln, naechste) = (basis.clone(), regeln.clone(), naechste.clone());
+            let (basis, regeln, naechste, export) =
+                (basis.clone(), regeln.clone(), naechste.clone(), export.clone());
             std::thread::spawn(move || {
                 let mut out = Vec::new();
                 loop {
@@ -540,7 +783,14 @@ fn main() {
                     out.push((
                         n,
                         labels,
-                        partie(&kinds, seed.wrapping_add(n), &regeln, messen, zeitlimit * 1000),
+                        partie(
+                            &kinds,
+                            seed.wrapping_add(n),
+                            &regeln,
+                            messen,
+                            zeitlimit * 1000,
+                            export.as_ref(),
+                        ),
                     ));
                 }
                 out

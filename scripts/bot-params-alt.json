@@ -1,0 +1,128 @@
+{
+  "personas": [
+    {
+      "res_w": [
+        1.1,
+        1.1,
+        0.95,
+        1.05,
+        1.0
+      ],
+      "var_w": 1.4,
+      "port_w": 0.5,
+      "exp_w": 0.7,
+      "goals": [
+        "settlement",
+        "city",
+        "road",
+        "dev"
+      ],
+      "edge_min": 2.0,
+      "road_lust": true,
+      "offers": 1,
+      "knight": "bedarf",
+      "trust": false,
+      "dev_val": 0.5,
+      "goal_pref": [
+        1.15,
+        1.05,
+        0.95,
+        0.85
+      ],
+      "dev_buy": 3.5
+    },
+    {
+      "res_w": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "var_w": 2.2,
+      "port_w": 2.4,
+      "exp_w": 0.3,
+      "goals": [
+        "city",
+        "settlement",
+        "dev",
+        "road"
+      ],
+      "edge_min": 2.6,
+      "road_lust": false,
+      "offers": 2,
+      "knight": "bedarf",
+      "trust": true,
+      "dev_val": 0.5,
+      "goal_pref": [
+        1.15,
+        1.05,
+        0.95,
+        0.85
+      ],
+      "dev_buy": 3.5
+    },
+    {
+      "res_w": [
+        0.9,
+        0.9,
+        1.15,
+        1.2,
+        1.2
+      ],
+      "var_w": 1.0,
+      "port_w": 0.6,
+      "exp_w": 0.3,
+      "goals": [
+        "settlement",
+        "city",
+        "dev",
+        "road"
+      ],
+      "edge_min": 2.6,
+      "road_lust": false,
+      "offers": 1,
+      "knight": "immer",
+      "trust": false,
+      "dev_val": 1.1,
+      "goal_pref": [
+        1.15,
+        1.05,
+        0.95,
+        0.85
+      ],
+      "dev_buy": 6.5
+    }
+  ],
+  "style": null,
+  "setup_zufall": 0.5,
+  "lage_zufall": 0.3,
+  "noise_leicht": 0.5,
+  "noise_mittel": 0.2,
+  "nutzen_neben": 0.15,
+  "goal_wait": 2.0,
+  "trade_gain": 0.12,
+  "trade_loss": -0.12,
+  "trade_net": 0.1,
+  "trade_harm": -0.08,
+  "trade_behind": 0.35,
+  "offer_net": 0.25,
+  "offer_gain": 0.12,
+  "offer_loss": -0.12,
+  "robber_own": 2.5,
+  "robber_lead": 1.4,
+  "robber_cards": 0.05,
+  "road_chase": 4.0,
+  "road_val": 2.0,
+  "road_factor": 0.3,
+  "vscore_fresh": 1.25,
+  "vscore_fresh_below": 3.0,
+  "vscore_gold": 1.1,
+  "harbor_any": 1.5,
+  "harbor_same": 0.3,
+  "exp_factor": 1.0,
+  "city_base": 10.0,
+  "settlement_base": 9.0,
+  "raub_wissen": false,
+  "deny_w": 0.0
+}
