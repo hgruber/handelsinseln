@@ -55,6 +55,12 @@ impl Game {
         self.bump(pid, "tradesBank", 1, None);
         self.pl_mut(pid).hand.add(give, -((rate * times) as i64));
         self.pl_mut(pid).hand.add(get, times as i64);
+        let mut gc = [0.0; 5];
+        gc[RES.iter().position(|r| *r == give).unwrap_or(0)] = (rate * times) as f64;
+        self.wissen_ausgeben(pid, &gc);
+        let mut gg = [0.0; 5];
+        gg[RES.iter().position(|r| *r == get).unwrap_or(0)] = times as f64;
+        self.wissen_geben(pid, &gg, true);
         self.fx_single(&format!("p:{}", pid), "bank", give, rate * times, true, "bank");
         self.fx_single("bank", &format!("p:{}", pid), get, times, true, "bank");
         let name = self.name(pid);
@@ -107,6 +113,8 @@ impl Game {
             want: want.clone(),
             responses: Default::default(),
         });
+        // Wer ein Angebot macht, besitzt die angebotenen Karten – für alle sichtbar.
+        self.wissen_sicher(pid, &crate::wissen::karten(&give));
         let name = self.name(pid);
         self.log(
             format!("{} bietet {} gegen {}.", name, fmt_cards(&give), fmt_cards(&want)),
@@ -121,6 +129,7 @@ impl Game {
                     if let Some(tr) = self.S.trade.as_mut() {
                         tr.responses.insert(q, TradeResponse { s: "accept".into(), give: None, want: None });
                     }
+                    self.wissen_sicher(q, &crate::wissen::karten(&want));
                     let qname = self.name(q);
                     self.log(format!("{} (Auto) nimmt das 1:1-Angebot an.", qname), "trade", Some(q));
                 }
@@ -172,6 +181,7 @@ impl Game {
                 "trade",
                 Some(pid),
             );
+            self.wissen_sicher(pid, &crate::wissen::karten(&give));
         } else if a.get("accept").map(crate::game::truthy).unwrap_or(false) {
             if !self.can_pay(pid, &tr.want) {
                 return Err(GameError("Dir fehlen die verlangten Karten.".into()));
@@ -181,6 +191,8 @@ impl Game {
             }
             let name = self.name(pid);
             self.log(format!("{} nimmt das Angebot an.", name), "trade", Some(pid));
+            // Wer zusagt, kann die verlangten Karten bezahlen.
+            self.wissen_sicher(pid, &crate::wissen::karten(&tr.want));
         } else {
             if let Some(tr) = self.S.trade.as_mut() {
                 tr.responses.insert(pid, TradeResponse { s: "decline".into(), give: None, want: None });
@@ -225,6 +237,12 @@ impl Game {
         self.give(with, &give);
         self.pay(with, &want);
         self.give(pid, &want);
+        let give_k = crate::wissen::karten(&give);
+        let want_k = crate::wissen::karten(&want);
+        self.wissen_ausgeben(pid, &give_k);
+        self.wissen_geben(with, &give_k, true);
+        self.wissen_ausgeben(with, &want_k);
+        self.wissen_geben(pid, &want_k, true);
         self.fx(&format!("p:{}", pid), &format!("p:{}", with), &give, true, "trade");
         self.fx(&format!("p:{}", with), &format!("p:{}", pid), &want, true, "trade");
         self.bump(pid, "tradesPlayer", 1, None);

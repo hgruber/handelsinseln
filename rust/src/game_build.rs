@@ -287,6 +287,7 @@ impl Game {
             }
             self.give(pid, &cards);
             self.fx("bank", &format!("p:{}", pid), &cards, true, "dev");
+            self.wissen_geben(pid, &crate::wissen::karten(&cards), true);
             self.log(
                 format!(
                     "{} spielt Erfindung und nimmt {} und {} von der Bank.",
@@ -313,6 +314,7 @@ impl Game {
                 self.pl_mut(q).hand.set(res_arg, 0);
                 tot += have;
             }
+            self.wissen_monopol(pid, RES.iter().position(|x| *x == res_arg).unwrap_or(0), tot as f64);
             self.log(
                 format!(
                     "{} spielt Monopol auf {} und erhält {} Karten.",
@@ -331,6 +333,7 @@ impl Game {
                 cards.insert(r.to_string(), n);
                 self.give(pid, &cards);
                 self.fx("bank", &format!("p:{}", pid), &cards, true, "dev");
+                self.wissen_geben(pid, &crate::wissen::karten(&cards), true);
             }
             self.log(
                 format!(
@@ -485,6 +488,7 @@ impl Game {
             let r = pool[self.rbelow(pool.len())].clone();
             self.pl_mut(target).hand.add(&r, -1);
             self.pl_mut(pid).hand.add(&r, 1);
+            self.wissen_raub(target, pid);
             self.fx_single(&format!("p:{}", target), &format!("p:{}", pid), &r, 1, false, "steal");
             self.bump(pid, "stolenBy", 1, None);
             self.bump(target, "stolenFrom", 1, None);

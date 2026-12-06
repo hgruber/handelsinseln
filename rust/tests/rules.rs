@@ -1088,3 +1088,55 @@ fn auto_ablauf_wartet_bei_spielbarer_alchemie() {
     g.settle();
     assert!(g.S.ts.rolled);
 }
+
+#[test]
+fn kartenwissen_summe_folgt_handkartenzahl() {
+    let mut g = hand_board(3);
+    hand(&mut g, 0, 1, 1, 0, 0, 0);
+    g.S.wissen.hand = vec![[1.0, 1.0, 0.0, 0.0, 0.0]; 3];
+    g.S.wissen.sicher = vec![[1.0, 1.0, 0.0, 0.0, 0.0]; 3];
+    // Eine der beiden Karten wird ausgegeben; die Summe muss der neuen Handkartenzahl folgen.
+    g.pl_mut(0).hand.holz = 0;
+    g.wissen_ausgeben(0, &[1.0, 0.0, 0.0, 0.0, 0.0]);
+    assert!((g.S.wissen.hand[0].iter().sum::<f64>() - g.hand_size(0) as f64).abs() < 1e-9);
+    assert!((g.S.wissen.hand[0][1] - 1.0).abs() < 1e-9, "die andere sichere Karte bleibt");
+    assert!((g.S.wissen.sicher[0][1] - 1.0).abs() < 1e-9);
+}
+
+#[test]
+fn kartenwissen_teilt_geraubte_karte_zwischen_kandidaten() {
+    let mut g = hand_board(3);
+    // Ziel hat nach dem Raub nur noch eine Karte, der Dieb eine.
+    hand(&mut g, 1, 1, 0, 0, 0, 0);
+    hand(&mut g, 2, 0, 1, 0, 0, 0);
+    g.S.wissen.hand = vec![[0.0; 5]; 3];
+    g.S.wissen.sicher = vec![[0.0; 5]; 3];
+    g.S.wissen.hand[1] = [1.0, 1.0, 0.0, 0.0, 0.0];
+    g.S.wissen.sicher[1] = [1.0, 1.0, 0.0, 0.0, 0.0];
+    g.wissen_raub(1, 2);
+    assert!((g.S.wissen.hand[1][0] - 0.5).abs() < 1e-9);
+    assert!((g.S.wissen.hand[1][1] - 0.5).abs() < 1e-9);
+    assert!((g.S.wissen.hand[2][0] - 0.5).abs() < 1e-9);
+    assert!((g.S.wissen.hand[2][1] - 0.5).abs() < 1e-9);
+    assert!((g.S.wissen.hand[1].iter().sum::<f64>() - g.hand_size(1) as f64).abs() < 1e-9);
+    assert!((g.S.wissen.hand[2].iter().sum::<f64>() - g.hand_size(2) as f64).abs() < 1e-9);
+    // Nach einem unbekannten Raub ist keine Karte mehr sicher.
+    assert!(g.S.wissen.sicher[1].iter().all(|x| *x == 0.0));
+    assert!(g.S.wissen.sicher[2].iter().all(|x| *x == 0.0));
+}
+
+#[test]
+fn kartenwissen_monopol_laesst_geraubten_rohstoff_bei_null() {
+    let mut g = hand_board(3);
+    // Nach dem Monopol hat Spieler 1 noch zwei andere Karten; das Wissen hatte den
+    // monopolisierten Rohstoff zu hoch geschätzt.
+    hand(&mut g, 1, 0, 0, 0, 1, 1);
+    g.S.wissen.hand = vec![[0.0; 5]; 3];
+    g.S.wissen.sicher = vec![[0.0; 5]; 3];
+    g.S.wissen.hand[1] = [3.0, 0.0, 1.0, 0.0, 0.0];
+    g.S.wissen.sicher[1] = [3.0, 0.0, 1.0, 0.0, 0.0];
+    g.wissen_monopol(0, 2, 1.0);
+    assert_eq!(g.S.wissen.hand[1][2], 0.0);
+    assert_eq!(g.S.wissen.sicher[1][2], 0.0);
+    assert!((g.S.wissen.hand[1].iter().sum::<f64>() - g.hand_size(1) as f64).abs() < 1e-9);
+}

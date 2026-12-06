@@ -329,6 +329,7 @@ impl Game {
     pub fn pay_bank(&mut self, pid: usize, cost: &IndexMap<String, u32>) {
         self.pay(pid, cost);
         self.fx(&format!("p:{}", pid), "bank", cost, true, "build");
+        self.wissen_ausgeben(pid, &crate::wissen::karten(cost));
     }
     /// Gibt, was die Bank hergeben kann; Rückgabe: tatsächlich ausgegebene Karten.
     pub fn bank_give(&mut self, pid: usize, cost: &IndexMap<String, u32>) -> IndexMap<String, u32> {
@@ -344,6 +345,9 @@ impl Game {
             };
             if n > 0 {
                 self.pl_mut(pid).hand.add(r, n as i64);
+                let mut c = [0.0; 5];
+                c[RES.iter().position(|x| *x == r).unwrap_or(0)] = n as f64;
+                self.wissen_geben(pid, &c, true);
                 out.insert(r.to_string(), n);
             }
         }

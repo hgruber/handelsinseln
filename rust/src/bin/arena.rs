@@ -15,6 +15,7 @@ use handelsinseln::bot::bot_act;
 use handelsinseln::botplay::bot_play;
 use handelsinseln::game::Game;
 use handelsinseln::rng::Rng;
+use handelsinseln::wissen::hand_karten;
 use indexmap::IndexMap;
 use serde_json::Value;
 
@@ -23,16 +24,272 @@ const MAX_AKTIONEN: u32 = 30_000;
 const TAKT_MS: i64 = 800;
 
 #[derive(Default)]
+struct Bucket {
+    n: u64,
+    l1: f64,
+    uniform_l1: f64,
+    unsicher: f64,
+    karten: u64,
+    falsch_null: u64,
+    falsch_null_res: [u64; 5],
+    sicher_falsch: u64,
+    top_hit: u64,
+    bias: [f64; 5],
+    h_sum: f64,
+}
+
+#[derive(Default)]
+struct WissenWert {
+    n: u64,
+    l1: f64,
+    uniform_l1: f64,
+    unsicher: f64,
+    karten: u64,
+    falsch_null: u64,
+    falsch_null_res: [u64; 5],
+    sicher_falsch: u64,
+    top_hit: u64,
+    bias: [f64; 5],
+    h_sum: f64,
+    summenfehler: u64,
+    buckets: [Bucket; 5],
+}
+
+impl WissenWert {
+    fn add(&mut self, o: &WissenWert) {
+        self.n += o.n;
+        self.l1 += o.l1;
+        self.uniform_l1 += o.uniform_l1;
+        self.unsicher += o.unsicher;
+        self.karten += o.karten;
+        self.falsch_null += o.falsch_null;
+        for i in 0..5 {
+            self.falsch_null_res[i] += o.falsch_null_res[i];
+        }
+        self.sicher_falsch += o.sicher_falsch;
+        self.top_hit += o.top_hit;
+        self.h_sum += o.h_sum;
+        self.summenfehler += o.summenfehler;
+        for i in 0..5 {
+            self.bias[i] += o.bias[i];
+        }
+        for i in 0..5 {
+            self.buckets[i].n += o.buckets[i].n;
+            self.buckets[i].l1 += o.buckets[i].l1;
+            self.buckets[i].uniform_l1 += o.buckets[i].uniform_l1;
+            self.buckets[i].unsicher += o.buckets[i].unsicher;
+            self.buckets[i].karten += o.buckets[i].karten;
+            self.buckets[i].falsch_null += o.buckets[i].falsch_null;
+            for j in 0..5 {
+                self.buckets[i].falsch_null_res[j] += o.buckets[i].falsch_null_res[j];
+            }
+            self.buckets[i].sicher_falsch += o.buckets[i].sicher_falsch;
+            self.buckets[i].top_hit += o.buckets[i].top_hit;
+            self.buckets[i].h_sum += o.buckets[i].h_sum;
+            for j in 0..5 {
+                self.buckets[i].bias[j] += o.buckets[i].bias[j];
+            }
+        }
+    }
+
+    fn aufnehmen(&mut self, g: &mut Game) {
+        let n = g.S.players.len();
+        // Erst prüfen, ob die Summen ohne Ausgleich stimmen – das ist die eigentliche Zusage.
+        for pid in 0..n {
+            let b = match g.S.wissen.hand.get(pid) {
+                Some(b) => b,
+                None => continue,
+            };
+            let h = g.hand_size(pid) as f64;
+            if (b.iter().sum::<f64>() - h).abs() > 1e-6 {
+                self.summenfehler += 1;
+            }
+        }
+        g.wissen_vorbereiten();
+        for pid in 0..n {
+            let h = g.hand_size(pid) as f64;
+            if h <= 0.0 {
+                continue;
+            }
+            let b = g.S.wissen.hand[pid];
+            let s = g.S.wissen.sicher[pid];
+            let t = hand_karten(&g.pl(pid).hand);
+            let l1: f64 = (0..5).map(|i| (b[i] - t[i]).abs()).sum();
+            let abw: f64 = l1 / (2.0 * h);
+            let uni: f64 = (0..5).map(|i| (h / 5.0 - t[i]).abs()).sum::<f64>() / (2.0 * h);
+            let u = (1.0 - s.iter().sum::<f64>() / h).clamp(0.0, 1.0);
+            let bmax = b.iter().fold(f64::NEG_INFINITY, |a, x| a.max(*x));
+            let tmax = t.iter().fold(f64::NEG_INFINITY, |a, x| a.max(*x));
+            let top_hit = (0..5).any(|i| (b[i] - bmax).abs() < 1e-9 && (t[i] - tmax).abs() < 1e-9);
+            let mut falsch_null = 0u64;
+            let mut falsch_null_res = [0u64; 5];
+            let mut sicher_falsch = 0u64;
+            for i in 0..5 {
+                if b[i] < 0.05 && t[i] > 0.5 {
+                    falsch_null += 1;
+                    falsch_null_res[i] += 1;
+                }
+                if s[i] > 0.95 && t[i] < 0.5 {
+                    sicher_falsch += 1;
+                }
+            }
+            let karten: u64 = t.iter().map(|x| *x as u64).sum();
+            self.n += 1;
+            self.l1 += abw;
+            self.uniform_l1 += uni;
+            self.unsicher += u;
+            self.karten += karten;
+            self.falsch_null += falsch_null;
+            for i in 0..5 {
+                self.falsch_null_res[i] += falsch_null_res[i];
+            }
+            self.sicher_falsch += sicher_falsch;
+            self.top_hit += top_hit as u64;
+            self.h_sum += h;
+            for i in 0..5 {
+                self.bias[i] += b[i] - t[i];
+            }
+            let idx = if u < 1e-9 {
+                0
+            } else if u < 0.25 {
+                1
+            } else if u < 0.5 {
+                2
+            } else if u < 0.75 {
+                3
+            } else {
+                4
+            };
+            let bk = &mut self.buckets[idx];
+            bk.n += 1;
+            bk.l1 += abw;
+            bk.uniform_l1 += uni;
+            bk.unsicher += u;
+            bk.karten += karten;
+            bk.falsch_null += falsch_null;
+            for i in 0..5 {
+                bk.falsch_null_res[i] += falsch_null_res[i];
+            }
+            bk.sicher_falsch += sicher_falsch;
+            bk.top_hit += top_hit as u64;
+            bk.h_sum += h;
+            for i in 0..5 {
+                bk.bias[i] += b[i] - t[i];
+            }
+        }
+    }
+
+    fn zeile(
+        &self,
+        n: u64,
+        l1: f64,
+        uniform_l1: f64,
+        unsicher: f64,
+        karten: u64,
+        falsch_null: u64,
+        sicher_falsch: u64,
+        top_hit: u64,
+        bias: &[f64; 5],
+        h_sum: f64,
+    ) -> String {
+        if n == 0 {
+            return "Keine Beobachtungen.".to_string();
+        }
+        let abw = 100.0 * l1 / n as f64;
+        let u = 100.0 * unsicher / n as f64;
+        let uni = 100.0 * uniform_l1 / n as f64;
+        let fz = if karten > 0 { 1000.0 * falsch_null as f64 / karten as f64 } else { 0.0 };
+        let sf = if karten > 0 { 1000.0 * sicher_falsch as f64 / karten as f64 } else { 0.0 };
+        let top = 100.0 * top_hit as f64 / n as f64;
+        let bias_max = if h_sum > 0.0 {
+            100.0 * bias.iter().fold(0.0f64, |a, x| a.max(x.abs())) / h_sum
+        } else {
+            0.0
+        };
+        format!("{abw:6.1}%  {u:5.1}%  {uni:6.1}%  {top:5.1}%  {bias_max:5.1}  {fz:7.1}  {sf:7.1}  {n:8}")
+    }
+
+    fn ausgeben(&self) {
+        if self.n == 0 {
+            return;
+        }
+        println!("Wissensprüfung: {} Beobachtungen", self.n);
+        println!(
+            "{:<14} {:>7} {:>7} {:>7} {:>6} {:>6} {:>7} {:>7} {:>8}",
+            "Unsicherheit", "Ø Abw", "Ø Uns", "Gleich", "Top-1", "Bias", "Falsch-0", "Sicher-X", "Fälle"
+        );
+        println!(
+            "{:<14} {}",
+            "gesamt",
+            self.zeile(
+                self.n,
+                self.l1,
+                self.uniform_l1,
+                self.unsicher,
+                self.karten,
+                self.falsch_null,
+                self.sicher_falsch,
+                self.top_hit,
+                &self.bias,
+                self.h_sum,
+            )
+        );
+        let namen = ["sicher (0 %)", "unter 25 %", "25–50 %", "50–75 %", "ab 75 %"];
+        for (i, b) in self.buckets.iter().enumerate() {
+            if b.n > 0 {
+                println!(
+                    "{:<14} {}",
+                    namen[i],
+                    self.zeile(
+                        b.n,
+                        b.l1,
+                        b.uniform_l1,
+                        b.unsicher,
+                        b.karten,
+                        b.falsch_null,
+                        b.sicher_falsch,
+                        b.top_hit,
+                        &b.bias,
+                        b.h_sum,
+                    )
+                );
+            }
+        }
+        println!(
+            "Summenfehler (Wissen != Handkartenzahl vor dem Ausgleich): {}",
+            self.summenfehler
+        );
+        let res = ["Holz", "Lehm", "Wolle", "Getreide", "Erz"];
+        let mut teile: Vec<String> = Vec::new();
+        for (i, r) in res.iter().enumerate() {
+            teile.push(format!("{} {}", r, self.falsch_null_res[i]));
+        }
+        println!("Falsch-0 je Rohstoff (gesamt): {}", teile.join(", "));
+        let mut teile: Vec<String> = Vec::new();
+        for (i, r) in res.iter().enumerate() {
+            teile.push(format!("{} {}", r, self.buckets[4].falsch_null_res[i]));
+        }
+        println!("davon im höchsten Unsicherheitsbereich: {}", teile.join(", "));
+        println!("Gleich = Abweichung einer Gleichverteilung, Top-1 = häufigster echter Rohstoff richtig,");
+        println!("Bias = größter systematischer Fehler in Prozentpunkten; Falsch-0/Sicher-X je 1000 Karten.");
+    }
+}
+
+#[derive(Default)]
 struct Wertung {
     partien: u32,
     siege: u32,
     punkte: u64,
+    handel_spieler: u64,
+    handel_bank: u64,
 }
 
 struct Ergebnis {
     sieger: Option<usize>,
     punkte: Vec<i64>,
+    handel: Vec<(u32, u32)>,
     zuege: u64,
+    wissen: WissenWert,
 }
 
 /// Spielertyp `typ[/stufe]`: Strategie-Bot, `test` (Testspieler) oder `auto` (Auto-Modus).
@@ -46,8 +303,9 @@ fn typ(k: &str) -> Typ {
     Typ { base: it.next().unwrap_or("").to_string(), stufe: it.next().map(|x| x.to_string()) }
 }
 
-fn partie(kinds: &[String], seed: u32, regeln: &Value) -> Result<Ergebnis, String> {
+fn partie(kinds: &[String], seed: u32, regeln: &Value, messen: bool) -> Result<Ergebnis, String> {
     let rnd = Arc::new(Mutex::new(Rng::seeded(seed)));
+    let mut wissen = WissenWert::default();
     let mut g = Game::new(rnd.clone(), "arena", "Arena");
     g.join("Arena", COLORS[0], None, None).map_err(|e| e.0)?;
     for i in 1..kinds.len() {
@@ -103,6 +361,9 @@ fn partie(kinds: &[String], seed: u32, regeln: &Value) -> Result<Ergebnis, Strin
         now += TAKT_MS;
         if changed {
             leer = 0;
+            if messen && (g.S.phase == "setup" || g.S.phase == "main") {
+                wissen.aufnehmen(&mut g);
+            }
         } else {
             leer += 1;
             if leer > 200 {
@@ -116,7 +377,17 @@ fn partie(kinds: &[String], seed: u32, regeln: &Value) -> Result<Ergebnis, Strin
     Ok(Ergebnis {
         sieger: g.S.winner,
         punkte: (0..kinds.len()).map(|p| g.vp(p)).collect(),
+        handel: (0..kinds.len())
+            .map(|p| {
+                g.S.stats
+                    .as_ref()
+                    .and_then(|s| s.players.get(p))
+                    .map(|x| (x.trades_player, x.trades_bank))
+                    .unwrap_or((0, 0))
+            })
+            .collect(),
         zuege: g.S.turn_no,
+        wissen,
     })
 }
 
@@ -125,6 +396,7 @@ fn main() {
     let mut seed = 1u32;
     let mut spieler = "baumeister,haendler,ritter".to_string();
     let mut regeln = Value::Object(Default::default());
+    let mut messen = false;
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mut i = 0;
     let wert = |i: usize| -> String {
@@ -134,15 +406,20 @@ fn main() {
         })
     };
     while i < args.len() {
+        if args[i] == "--wissen" {
+            messen = true;
+            i += 1;
+            continue;
+        }
         match args[i].as_str() {
             "--partien" => partien = wert(i).parse().expect("--partien: Zahl erwartet"),
             "--seed" => seed = wert(i).parse().expect("--seed: Zahl erwartet"),
             "--spieler" => spieler = wert(i),
             "--regeln" => regeln = serde_json::from_str(&wert(i)).expect("--regeln: JSON erwartet"),
             "-h" | "--help" => {
-                println!("Aufruf: arena [--partien N] [--seed S] [--spieler a,b,c] [--regeln JSON]");
+                println!("Aufruf: arena [--partien N] [--seed S] [--spieler a,b,c] [--regeln JSON] [--wissen]");
                 println!("Typen: baumeister, haendler, ritter, test, auto; Stärke je Platz mit typ/stufe (leicht, mittel, stark).");
-                println!("Ein Typ darf mehrfach vorkommen.");
+                println!("Ein Typ darf mehrfach vorkommen. --wissen prüft das öffentliche Kartenwissen gegen die echten Hände.");
                 return;
             }
             other => {
@@ -180,7 +457,7 @@ fn main() {
                     };
                     let mut kinds = basis.clone();
                     kinds.rotate_left(n as usize % basis.len());
-                    out.push((n, kinds.clone(), partie(&kinds, seed.wrapping_add(n), &regeln)));
+                    out.push((n, kinds.clone(), partie(&kinds, seed.wrapping_add(n), &regeln, messen)));
                 }
                 out
             })
@@ -191,11 +468,13 @@ fn main() {
 
     let (mut fehler, mut ohne, mut zuege) = (0u32, 0u32, 0u64);
     let mut fertig = 0u32;
+    let mut wissen_gesamt = WissenWert::default();
     for (n, kinds, r) in alle {
         match r {
             Ok(e) => {
                 fertig += 1;
                 zuege += e.zuege;
+                wissen_gesamt.add(&e.wissen);
                 if e.sieger.is_none() {
                     ohne += 1;
                 }
@@ -203,6 +482,10 @@ fn main() {
                     let w = wertung.get_mut(k).unwrap();
                     w.partien += 1;
                     w.punkte += e.punkte[pid].max(0) as u64;
+                    if let Some((sp, ba)) = e.handel.get(pid) {
+                        w.handel_spieler += *sp as u64;
+                        w.handel_bank += *ba as u64;
+                    }
                     if e.sieger == Some(pid) {
                         w.siege += 1;
                     }
@@ -219,10 +502,15 @@ fn main() {
     if fertig > 0 {
         println!("Züge je Partie: {:.1}", zuege as f64 / fertig as f64);
     }
-    println!("{:<12} {:>8} {:>7} {:>8} {:>10}", "Typ", "Plätze", "Siege", "Quote", "Ø Punkte");
+    println!("{:<12} {:>8} {:>7} {:>8} {:>10} {:>10} {:>10}", "Typ", "Plätze", "Siege", "Quote", "Ø Punkte", "Handel S", "Handel B");
     for (k, w) in &wertung {
         let q = if w.partien > 0 { 100.0 * w.siege as f64 / w.partien as f64 } else { 0.0 };
         let p = if w.partien > 0 { w.punkte as f64 / w.partien as f64 } else { 0.0 };
-        println!("{:<12} {:>8} {:>7} {:>7.1}% {:>10.2}", k, w.partien, w.siege, q, p);
+        let hs = if w.partien > 0 { w.handel_spieler as f64 / w.partien as f64 } else { 0.0 };
+        let hb = if w.partien > 0 { w.handel_bank as f64 / w.partien as f64 } else { 0.0 };
+        println!("{:<12} {:>8} {:>7} {:>7.1}% {:>10.2} {:>10.2} {:>10.2}", k, w.partien, w.siege, q, p, hs, hb);
+    }
+    if messen {
+        wissen_gesamt.ausgeben();
     }
 }

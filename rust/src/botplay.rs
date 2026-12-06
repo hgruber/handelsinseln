@@ -90,7 +90,7 @@ fn persona(kind: &str) -> Persona {
             goals: ["city", "settlement", "dev", "road"],
             edge_min: 2.6,
             road_lust: false,
-            offers: 3,
+            offers: 2,
             knight: "bedarf",
             trust: true,
             dev_val: 0.5,
@@ -231,6 +231,10 @@ pub fn bot_play(
             s
         }
     };
+    // Öffentliches Kartenwissen auf die aktuellen Handkartenzahlen bringen und als
+    // Momentaufnahme sichern (die eigenen Entscheidungen ändern es innerhalb dieses Aufrufs nicht).
+    game.wissen_vorbereiten();
+    let gelernt: Vec<[f64; 5]> = game.S.wissen.hand.clone();
     let v = game.view(Some(pid));
     let win = num(&v, "winPoints");
     let turn_no = game.S.turn_no;
@@ -261,6 +265,33 @@ pub fn bot_play(
         .iter()
         .filter(|r| prod.get(**r).copied().unwrap_or(0.0) > 0.0)
         .map(|r| r.to_string())
+        .collect();
+    // Öffentliche Erträge aller Spieler (für die Einschätzung, wem eine Karte hilft).
+    let prod_all: Vec<[f64; 5]> = (0..game.S.players.len())
+        .map(|q| {
+            let mut out = [0.0; 5];
+            for (k, b) in &game.S.verts {
+                if b.p != q {
+                    continue;
+                }
+                let mult = if b.k == "c" { 2.0 } else { 1.0 };
+                for h in geom::vert_hexes(k) {
+                    let hx = match game.S.hexes.get(&h) {
+                        Some(hx) => hx,
+                        None => continue,
+                    };
+                    if let Some(r) = terrain_res(&hx.t) {
+                        let i = RES.iter().position(|x| *x == r).unwrap_or(0);
+                        out[i] += pips(hx.n) * mult;
+                    } else if hx.t == "gold" {
+                        for x in out.iter_mut() {
+                            *x += pips(hx.n) * mult / 5.0;
+                        }
+                    }
+                }
+            }
+            out
+        })
         .collect();
     let my_gold = mine_v.iter().any(|k| {
         geom::vert_hexes(k)
@@ -468,6 +499,131 @@ pub fn bot_play(
         goal.as_ref().map(|(_, c)| c.clone()).unwrap_or_default()
     };
 
+    // ---------- Handelsbewertung über alle Richtungen ----------
+    // Statt nur das aktuelle Bauziel zu verfolgen, bewerten die Bots jedes sinnvolle Ziel:
+    // Siedlung, Stadt, Entwicklungskarte, Straße und Schiff. Der Nutzen einer Hand ist der
+    // Fortschritt des besten Ziels plus 15 % der übrigen – so hilft ein Tausch auch
+    // dann, wenn er in eine andere Richtung führt.
+    let pref_of = |kind: &str| -> f64 {
+        p.goals
+            .iter()
+            .position(|g| *g == kind)
+            .map(|i| p.goal_pref[i])
+            .unwrap_or(0.85)
+    };
+    let mut projekte: Vec<(f64, IndexMap<String, u32>)> = Vec::new();
+    let spots_all = sarr(&legal, "settlement");
+    if left_fig.settlement > 0 && !spots_all.is_empty() {
+        let bv = spots_all.iter().map(|x| vscore(game, x)).fold(0.0, f64::max);
+        let val = 9.0 + 0.05 * bv;
+        let cost = cost_map("settlement");
+        projekte.push((val * pref_of("settlement") / (eta(&cost) + 2.0), cost));
+    }
+    if left_fig.city > 0 && !sarr(&legal, "city").is_empty() {
+        let pp = sarr(&legal, "city")
+            .iter()
+            .map(|x| {
+                geom::vert_hexes(x)
+                    .iter()
+                    .filter_map(|h| game.S.hexes.get(h))
+                    .filter(|h| terrain_res(&h.t).is_some())
+                    .map(|h| pips(h.n))
+                    .sum::<f64>()
+            })
+            .fold(0.0, f64::max);
+        let val = 10.0 + 0.04 * pp;
+        let cost = cost_map("city");
+        projekte.push((val * pref_of("city") / (eta(&cost) + 2.0), cost));
+    }
+    if v.get("bank").and_then(|b| b.get("dev")).and_then(|x| x.as_f64()).unwrap_or(0.0) > 0.0 {
+        let cost = cost_map("dev");
+        projekte.push((p.dev_buy * pref_of("dev") / (eta(&cost) + 2.0), cost));
+    }
+    if left_fig.road > 0 && !sarr(&legal, "road").is_empty() {
+        let be = sarr(&legal, "road").iter().map(|e| edge_value(game, e)).fold(0.0, f64::max);
+        let val = 2.0 + 0.3 * be;
+        let cost = cost_map("road");
+        projekte.push((val * pref_of("road") / (eta(&cost) + 2.0), cost));
+    }
+    if left_fig.ship > 0 && !sarr(&legal, "ship").is_empty() {
+        let be = sarr(&legal, "ship").iter().map(|e| edge_value(game, e)).fold(0.0, f64::max);
+        let val = 1.6 + 0.24 * be;
+        let cost = cost_map("ship");
+        projekte.push((val * pref_of("ship") / (eta(&cost) + 2.0), cost));
+    }
+    let hand_f: IndexMap<String, f64> = RES.iter().map(|r| (r.to_string(), hget(&hand, r))).collect();
+    let nutzen = |cards: &IndexMap<String, f64>| -> f64 {
+        let mut vals: Vec<f64> = projekte
+            .iter()
+            .map(|(sc, cost)| {
+                let total: f64 = cost.values().map(|n| *n as f64).sum();
+                if total <= 0.0 {
+                    return 0.0;
+                }
+                let covered: f64 = cost
+                    .iter()
+                    .map(|(r, n)| (*n as f64).min(cards.get(r).copied().unwrap_or(0.0)))
+                    .sum();
+                sc * covered / total
+            })
+            .collect();
+        vals.sort_by(|a, b| b.partial_cmp(a).unwrap_or(std::cmp::Ordering::Equal));
+        vals.first().copied().unwrap_or(0.0) + 0.15 * vals.iter().skip(1).sum::<f64>()
+    };
+    let nutzen_jetzt = nutzen(&hand_f);
+    let nutzen_mit = |plus: &IndexMap<String, u32>, minus: &IndexMap<String, u32>| -> f64 {
+        let mut c = hand_f.clone();
+        for (r, n) in plus {
+            if let Some(x) = c.get_mut(r) {
+                *x += *n as f64;
+            }
+        }
+        for (r, n) in minus {
+            if let Some(x) = c.get_mut(r) {
+                *x = (*x - *n as f64).max(0.0);
+            }
+        }
+        nutzen(&c)
+    };
+    let kartenwert = |r: &str| -> f64 {
+        let mut c = hand_f.clone();
+        if let Some(x) = c.get_mut(r) {
+            *x += 1.0;
+        }
+        (nutzen(&c) - nutzen_jetzt).max(0.0)
+    };
+    // Eine Karte bringt nur, wenn sie in irgendeine Richtung hilft; abgegeben wird
+    // möglichst nur, was in keiner Richtung fehlt.
+    let gewinn_mit = |plus: &IndexMap<String, u32>| -> f64 {
+        nutzen_mit(plus, &IndexMap::new()) - nutzen_jetzt
+    };
+    let ohne_wert = |minus: &IndexMap<String, u32>| -> f64 {
+        nutzen_mit(&IndexMap::new(), minus) - nutzen_jetzt
+    };
+    // Wie sehr hilft eine Karte diesem Mitspieler? (öffentliche Erträge und Kartenwissen)
+    let braucht = |q: usize, r: &str| -> f64 {
+        let i = RES.iter().position(|x| *x == r).unwrap_or(0);
+        let prod = prod_all.get(q).map(|x| x[i]).unwrap_or(0.0);
+        let have = gelernt.get(q).map(|x| x[i]).unwrap_or(0.0);
+        if prod < 0.5 {
+            if have >= 2.0 { 0.5 } else { 1.0 }
+        } else {
+            0.3
+        }
+    };
+    let cards_of = |val: &Value| -> IndexMap<String, u32> {
+        RES.iter()
+            .filter_map(|r| {
+                let n = hget(val, r);
+                if n > 0.0 {
+                    Some((r.to_string(), n as u32))
+                } else {
+                    None
+                }
+            })
+            .collect()
+    };
+
     if let Some(n) = obj(&v, "pending").get("discard").and_then(|d| d.get(&pid.to_string())).and_then(|x| x.as_f64()) {
         let n = n as u32;
         let mut h = IndexMap::new();
@@ -530,22 +686,41 @@ pub fn bot_play(
             .and_then(|r| r.get(&pid.to_string()))
             .is_some();
         if from != pid && !responded && game.S.sbp.is_none() {
-            let keep = keep_need(&goal);
             let give = t.get("give").unwrap_or(&Value::Null);
             let want = t.get("want").unwrap_or(&Value::Null);
+            let give_c = cards_of(give);
+            let want_c = cards_of(want);
             let can_pay = RES.iter().all(|r| hget(want, r) <= hget(&hand, r));
-            let proposer = v.get("players").and_then(|p| p.get(from));
-            let pvp = proposer.map(|x| num(x, "vp")).unwrap_or(0.0);
-            let mut ok = can_pay
-                && total(give) >= total(want)
-                && (pvp < win - 1.0 || (p.trust && pvp < win));
-            if ok {
-                let gains = RES.iter().any(|r| hget(give, r) > 0.0 && keep.get(*r).copied().unwrap_or(0) as f64 > hget(&hand, r));
-                let hurts = RES.iter().any(|r| {
-                    hget(want, r) > 0.0
-                        && hget(&hand, r) - hget(want, r) < keep.get(*r).copied().unwrap_or(0) as f64
-                });
-                ok = !hurts && (gains || (p.trust && total(give) > total(want)));
+            let mut ok = false;
+            if can_pay {
+                let net = nutzen_mit(&give_c, &want_c) - nutzen_jetzt;
+                let gewinn = gewinn_mit(&give_c);
+                let ohne = ohne_wert(&want_c);
+                let pvp = v
+                    .get("players")
+                    .and_then(|p| p.get(from))
+                    .map(|x| num(x, "vp"))
+                    .unwrap_or(0.0);
+                let mein_vp = v
+                    .get("players")
+                    .and_then(|p| p.get(pid))
+                    .map(|x| num(x, "vp"))
+                    .unwrap_or(0.0);
+                // Gefahr: Wer kurz vor dem Sieg steht, bekommt nichts, was ihm fehlt.
+                let gefahr = pvp >= win - 2.0;
+                let hilft_ihm = RES
+                    .iter()
+                    .any(|r| hget(want, r) > 0.0 && braucht(from, r) >= 0.6);
+                let schadet = net < -0.08;
+                if gefahr {
+                    ok = !hilft_ihm && gewinn > 0.12 && ohne > -0.12 && net >= 0.10 && mein_vp >= win - 3.0;
+                } else if !schadet {
+                    let hilft_mir = gewinn > 0.12 && ohne > -0.12 && net > 0.10;
+                    let rueckstand = pvp <= win - 4.0;
+                    ok = hilft_mir
+                        || (rueckstand && ohne > -0.05 && gewinn >= -0.05)
+                        || (p.trust && ohne > -0.05 && gewinn >= -0.08);
+                }
             }
             return act(game, pid, &bm, serde_json::json!({"type": "trade_respond", "accept": ok}));
         }
@@ -823,20 +998,33 @@ pub fn bot_play(
         if dv("bewaesserung") {
             return act(game, pid, &bm, serde_json::json!({"type": "play_irrigation"}));
         }
-        if dv("monopol") && !deficit.is_empty() {
+        if dv("monopol") && !sbp {
+            // Erwartete Karten der Mitspieler je Rohstoff aus dem öffentlichen Wissen.
+            // Gespielt wird, wenn der erwartete Gewinn das Ziel wirklich voranbringt.
             let need = goal.as_ref().map(|(_, n)| n.clone()).unwrap_or_default();
-            let best = best_of(&deficit, |x| {
-                let i = RES.iter().position(|r| r == x).unwrap();
-                (need.get(x.as_str()).copied().unwrap_or(0) as f64 - hget(&hand, x)) * 3.0
-                    + p.res_w[i]
-            });
-            let others: f64 = v
-                .get("players")
-                .and_then(|a| a.as_array())
-                .map(|a| a.iter().filter(|q| num(q, "id") as usize != pid).map(|q| num(q, "resCount")).sum())
-                .unwrap_or(0.0);
-            if let Some(r) = best {
-                if others >= 7.0 {
+            let mut best: Option<(f64, String)> = None;
+            for (i, r) in RES.iter().enumerate() {
+                let gain = game.wissen_erwartet(pid, i);
+                if gain < 0.75 {
+                    continue;
+                }
+                let missing = (need.get(*r).copied().unwrap_or(0) as f64 - hget(&hand, r)).max(0.0);
+                let wert = kartenwert(r);
+                let score = if missing > 0.0 {
+                    if gain >= missing {
+                        2.0 + gain.min(missing + 2.0) * (0.2 + wert)
+                    } else {
+                        gain * (0.2 + wert) * 0.4
+                    }
+                } else {
+                    gain * (0.2 + wert) * 0.25
+                };
+                if best.as_ref().map(|b| score > b.0).unwrap_or(true) {
+                    best = Some((score, r.to_string()));
+                }
+            }
+            if let Some((score, r)) = best {
+                if score >= 1.0 {
                     return act(game, pid, &bm, serde_json::json!({"type": "play_monopoly", "res": r}));
                 }
             }
@@ -1054,6 +1242,8 @@ pub fn bot_play(
         let from = t.get("from").and_then(|x| x.as_u64()).unwrap_or(99) as usize;
         if from == pid {
             let rs = t.get("responses").unwrap_or(&Value::Null);
+            let trade_give = cards_of(t.get("give").unwrap_or(&Value::Null));
+            let trade_want = cards_of(t.get("want").unwrap_or(&Value::Null));
             let others: Vec<usize> = v
                 .get("players")
                 .and_then(|a| a.as_array())
@@ -1064,12 +1254,63 @@ pub fn bot_play(
                         .collect()
                 })
                 .unwrap_or_default();
-            let acc = rs
-                .as_object()
-                .and_then(|o| o.iter().find(|(_, r)| r.get("s").and_then(|s| s.as_str()) == Some("accept")))
-                .map(|(k, _)| k.parse::<usize>().unwrap_or(0));
-            if let Some(w) = acc {
-                return act(game, pid, &bm, serde_json::json!({"type": "trade_confirm", "with": w}));
+            // Unter den Zusagen den passendsten Partner wählen: wem hilft der Handel?
+            let mut best: Option<(f64, usize)> = None;
+            if let Some(o) = rs.as_object() {
+                for (k, r) in o {
+                    let q = k.parse::<usize>().unwrap_or(usize::MAX);
+                    let status = r.get("s").and_then(|s| s.as_str()).unwrap_or("");
+                    if status != "accept" && status != "counter" {
+                        continue;
+                    }
+                    let (g_cards, w_cards) = if status == "counter" {
+                        (
+                            cards_of(r.get("give").unwrap_or(&Value::Null)),
+                            cards_of(r.get("want").unwrap_or(&Value::Null)),
+                        )
+                    } else {
+                        (trade_give.clone(), trade_want.clone())
+                    };
+                    // Wir geben `g_cards` und erhalten `w_cards`.
+                    if RES.iter().any(|x| g_cards.get(*x).copied().unwrap_or(0) as f64 > hget(&hand, x)) {
+                        continue;
+                    }
+                    let net = nutzen_mit(&w_cards, &g_cards) - nutzen_jetzt;
+                    let gewinn = gewinn_mit(&w_cards);
+                    let ohne = ohne_wert(&g_cards);
+                    let qvp = v
+                        .get("players")
+                        .and_then(|a| a.get(q))
+                        .map(|x| num(x, "vp"))
+                        .unwrap_or(0.0);
+                    let hilft_ihm = RES
+                        .iter()
+                        .any(|x| g_cards.get(*x).copied().unwrap_or(0) > 0 && braucht(q, x) >= 0.6);
+                    let mut score = net;
+                    let rueckstand = qvp <= win - 4.0;
+                    if qvp >= win - 2.0 && hilft_ihm {
+                        score -= 10.0;
+                    }
+                    if rueckstand {
+                        score += 0.35;
+                    }
+                    // Rückständigen hilft der Bot auch mit einem neutralen Geschäft; allen
+                    // anderen bietet er nur, was ihm selbst nützt und nicht schadet.
+                    let passt = if rueckstand {
+                        score > 0.0 && ohne > -0.03 && net > -0.02
+                    } else {
+                        score > 0.10 && ohne > -0.12 && gewinn > 0.05
+                    };
+                    if passt && best.as_ref().map(|b| score > b.0).unwrap_or(true) {
+                        best = Some((score, q));
+                    }
+                }
+            }
+            if let Some((_, w)) = best {
+                match game.act(pid, &serde_json::json!({"type": "trade_confirm", "with": w})) {
+                    Ok(()) => return Ok(true),
+                    Err(_) => return act(game, pid, &bm, serde_json::json!({"type": "trade_cancel"})),
+                }
             }
             let waiting = others.iter().any(|&id| {
                 rs.get(&id.to_string()).is_none()
@@ -1090,39 +1331,121 @@ pub fn bot_play(
     if !sbp
         && v.get("settings").and_then(|s| s.get("playerTrade")).and_then(|x| x.as_bool()) == Some(true)
         && opt_obj(&v, "trade").is_none()
-        && goal.is_some()
-        && !deficit.is_empty()
         && bm.offers < p.offers
         && total(&hand) >= 2.0
     {
-        let need = goal.as_ref().map(|(_, n)| n.clone()).unwrap_or_default();
-        let want = best_of(&deficit, |r| need.get(r.as_str()).copied().unwrap_or(0) as f64 - hget(&hand, r));
-        let give_c: Vec<String> = RES
-            .iter()
-            .filter(|r| {
-                hget(&hand, r) - need.get(**r).copied().unwrap_or(0) as f64 >= 1.0
-                    && Some(r.to_string()) != want
-            })
-            .map(|r| r.to_string())
-            .collect();
-        let give = best_of(&give_c, |r| hget(&hand, r) - need.get(r.as_str()).copied().unwrap_or(0) as f64);
-        if let (Some(g), Some(w)) = (give, want) {
-            let key = format!("{}>{}", g, w);
-            if !bm.tried.contains(&key) {
-                bm.tried.push(key);
-                bm.offers += 1;
-                bm.offer_at = now;
-                let mut give_map = serde_json::Map::new();
-                give_map.insert(g.clone(), Value::from(1));
-                let mut want_map = serde_json::Map::new();
-                want_map.insert(w.clone(), Value::from(1));
-                return act(
-                    game,
-                    pid,
-                    &bm,
-                    serde_json::json!({"type": "trade_offer", "give": give_map, "want": want_map}),
-                );
+        // Angebote aus allen Zielen bilden – 1:1, 2:1, 1:2, 2:2 und 3:1 sind möglich.
+        let mut cands: Vec<(f64, IndexMap<String, u32>, IndexMap<String, u32>)> = Vec::new();
+        for (_, cost) in &projekte {
+            for (i, r) in RES.iter().enumerate() {
+                let need = cost.get(*r).copied().unwrap_or(0) as f64;
+                let have = hget(&hand, r);
+                if need <= have {
+                    continue;
+                }
+                let expected = game.wissen_erwartet(pid, i);
+                if expected < 0.75 {
+                    continue;
+                }
+                let maxe = gelernt
+                    .iter()
+                    .enumerate()
+                    .filter(|(q, _)| *q != pid)
+                    .map(|(_, b)| b[i])
+                    .fold(0.0, f64::max);
+                let max_want = ((need - have).ceil() as u32).clamp(1, 2);
+                for nw in 1..=max_want {
+                    if expected + 0.05 < nw as f64 || maxe < 0.6 * nw as f64 {
+                        continue;
+                    }
+                    for (j, g) in RES.iter().enumerate() {
+                        if i == j {
+                            continue;
+                        }
+                        let avail = hget(&hand, g) as u32;
+                        if avail == 0 {
+                            continue;
+                        }
+                        for ng in 1..=avail.min(3) {
+                            let mut plus = IndexMap::new();
+                            plus.insert((*r).to_string(), nw);
+                            let mut minus = IndexMap::new();
+                            minus.insert((*g).to_string(), ng);
+                            let net = nutzen_mit(&plus, &minus) - nutzen_jetzt;
+                            if net <= 0.25 {
+                                continue;
+                            }
+                            if gewinn_mit(&plus) <= 0.12 || ohne_wert(&minus) < -0.12 {
+                                continue;
+                            }
+                            let sc = net + 0.06 * (nw as f64 - ng as f64).max(0.0);
+                            cands.push((sc, plus, minus));
+                        }
+                    }
+                }
             }
+        }
+        // Ohne lohnenden Tausch: rückständigen Mitspielern mit einem neutralen Angebot helfen.
+        if cands.is_empty() {
+            let hinten = (0..v.get("players").and_then(|a| a.as_array()).map(|a| a.len()).unwrap_or(0))
+                .any(|q| {
+                    q != pid
+                        && v.get("players")
+                            .and_then(|a| a.get(q))
+                            .map(|x| num(x, "vp"))
+                            .unwrap_or(0.0)
+                            <= win - 5.0
+                });
+            if hinten && r(rnd) < 0.3 {
+                for (i, r) in RES.iter().enumerate() {
+                    if game.wissen_erwartet(pid, i) < 0.5 {
+                        continue;
+                    }
+                    for (j, g) in RES.iter().enumerate() {
+                        if i == j || hget(&hand, g) < 1.0 {
+                            continue;
+                        }
+                        let mut plus = IndexMap::new();
+                        plus.insert((*r).to_string(), 1);
+                        let mut minus = IndexMap::new();
+                        minus.insert((*g).to_string(), 1);
+                        let net = nutzen_mit(&plus, &minus) - nutzen_jetzt;
+                        if net >= -0.03 && net <= 0.05
+                            && gewinn_mit(&plus) >= -0.05 && ohne_wert(&minus) >= -0.05
+                        {
+                            cands.push((net - 0.15, plus, minus));
+                        }
+                    }
+                }
+            }
+        }
+        cands.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
+        for (_, want, give) in cands {
+            let key = format!(
+                "{}>{}",
+                give.iter().map(|(r, n)| format!("{}x{}", r, n)).collect::<Vec<_>>().join(","),
+                want.iter().map(|(r, n)| format!("{}x{}", r, n)).collect::<Vec<_>>().join(",")
+            );
+            if bm.tried.contains(&key) {
+                continue;
+            }
+            bm.tried.push(key);
+            bm.offers += 1;
+            bm.offer_at = now;
+            let mut give_map = serde_json::Map::new();
+            for (r, n) in &give {
+                give_map.insert(r.clone(), Value::from(*n));
+            }
+            let mut want_map = serde_json::Map::new();
+            for (r, n) in &want {
+                want_map.insert(r.clone(), Value::from(*n));
+            }
+            return act(
+                game,
+                pid,
+                &bm,
+                serde_json::json!({"type": "trade_offer", "give": give_map, "want": want_map}),
+            );
         }
     }
 

@@ -27,3 +27,4 @@ pub mod settings;
 pub mod table_offer;
 pub mod tls;
 pub mod view;
+pub mod wissen;

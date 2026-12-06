@@ -65,6 +65,18 @@ pub struct BotMemory {
     pub tried: Vec<String>,
 }
 
+/// Öffentliches Kartenwissen: geschätzte Handkarten jedes Spielers je Rohstoff
+/// (Reihenfolge wie `rules::RES`). Die Summe je Spieler entspricht der bekannten
+/// Handkartenzahl. Gepflegt wird nur, was öffentlich sichtbar ist: Erträge, Bauten,
+/// Bank- und Spielerhandel, Monopol, Abwürfe, Raub und Startrohstoffe. `sicher` hält
+/// den Anteil, der mit Sicherheit auf der Hand liegt; er dient dazu, beim Ausgleichen
+/// bekannte Karten nicht wegzurechnen.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Kartenwissen {
+    pub hand: Vec<[f64; 5]>,
+    pub sicher: Vec<[f64; 5]>,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Player {
     pub id: usize,
@@ -398,6 +410,9 @@ pub struct State {
     pub land_bag: Vec<String>,
     #[serde(rename = "harborKinds", skip_serializing_if = "Option::is_none", default)]
     pub harbor_kinds: Option<Vec<String>>,
+    /// Öffentliches Kartenwissen der Bots (nicht Teil der Spielersicht).
+    #[serde(default)]
+    pub wissen: Kartenwissen,
 }
 
 impl State {
@@ -451,6 +466,7 @@ impl State {
             num_bag: Vec::new(),
             land_bag: Vec::new(),
             harbor_kinds: None,
+            wissen: Kartenwissen::default(),
         }
     }
 }

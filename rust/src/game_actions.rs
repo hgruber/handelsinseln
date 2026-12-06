@@ -152,6 +152,7 @@ impl Game {
         self.fx(&format!("p:{}", pid), "bank", &c, false, "discard");
         self.S.pend.discard.remove(&pid);
         self.bump(pid, "discarded", need, None);
+        self.wissen_abwurf(pid, need as f64);
         let name = self.name(pid);
         self.log(format!("{} wirft {} Karten ab.", name, need), "steal", Some(pid));
         Ok(())
@@ -201,6 +202,7 @@ impl Game {
         }
         self.give(pid, &c);
         self.fx("bank", &format!("p:{}", pid), &c, true, "gold");
+        self.wissen_geben(pid, &crate::wissen::karten(&c), true);
         self.S.pend.gold.remove(&pid);
         let name = self.name(pid);
         self.log(format!("{} wählt für Gold: {}.", name, fmt_cards(&c)), "info", Some(pid));
@@ -754,6 +756,7 @@ impl Game {
                 for r in RES {
                     self.bump(p, "produced", g.get(r), Some(r));
                 }
+                self.wissen_geben(p, &crate::wissen::hand_karten(&g), true);
             }
             if !parts.is_empty() {
                 let name = self.name(p);

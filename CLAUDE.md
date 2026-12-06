@@ -16,7 +16,7 @@ Commit-Messages sind deutsch. Details zu Funktionen/Einstellungen: `README.md`; 
 npm run dev                  # Rust, Port 8090, nur http, Spielstand /tmp/handelsinseln-dev; Rust-Änderung = Neustart
 npm start                    # Rust, PORT 8080, TLS 8443 (selbstsigniert; TLS_HOSTS für die Namen)
 cargo build --release --locked --manifest-path rust/Cargo.toml
-cargo test --release --locked --manifest-path rust/Cargo.toml --test rules   # 39 Rust-Regeltests (rund 0,05 s)
+cargo test --release --locked --manifest-path rust/Cargo.toml --test rules   # 43 Rust-Regeltests (rund 0,05 s)
 node tests/api.js            # HTTP/SSE: Spiele, Lobby, Rechte, Signalweg, Auto-Modus, ganze Partien
 node tests/tls.js            # HTTPS, Zertifikats-SANs, SSE über TLS
 python3 tests/browser_*.py   # echte Browser; einmalig: pip install -r requirements.txt && python3 -m playwright install chromium
@@ -67,7 +67,8 @@ GitHub-Release). Pusht nie. Deploy der eigenen Installation ist betreiberspezifi
   (`/api/events`), `POST /api/act`, Signalweg, Persistenz (`DATA_DIR/state.json`, `partien.jsonl`). `rust/src/tls.rs` –
   selbstsigniertes Zertifikat (oder `TLS_CERT`/`TLS_KEY`) in `DATA_DIR/tls`.
 - `rust/src/bot.rs` (Autopilot für Abwesende) und `botplay.rs` (Stil aus der Lage, gemischt aus Baumeister/Händler/Ritter, plus Zufallsanteil je Partie; Stärke je Bot) – nutzen nur öffentliche
-  Informationen und führen je Aufruf höchstens **eine** Aktion aus.
+  Informationen und führen je Aufruf höchstens **eine** Aktion aus. `wissen.rs` pflegt daraus das öffentliche
+  Kartenwissen über fremde Hände (Summe = bekannte Handkartenzahl; sichere Karten zählen 1, unbekannte Verluste anteilig).
 - `rust/src/arm.rs` – Controller-Ansicht („arm/pick”); ihr Zustand liegt am **Raum** (`room.arm`), nicht in `S`, und wird
   nicht gespeichert.
 - `rust/src/pair.rs` – Gerätekopplung per Nonce (QR-Code); Angebote liegen an `room.pairs`, nicht in `S`, und werden
