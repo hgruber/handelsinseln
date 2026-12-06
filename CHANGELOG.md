@@ -4,6 +4,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
 ## [Unveröffentlicht]
 
+## [1.2.6] - 2026-12-06
+
 ### Geändert
 - **Bots führen ein öffentliches Kartenwissen:** Aus Erträgen, Bauten, Bank- und Spielerhandel, Monopol, Abwürfen, Raub und Startrohstoffen schätzen die Bots für jeden Mitspieler, wie viele Karten welcher Rohstoff auf der Hand liegt. Die Summe entspricht immer der bekannten Handkartenzahl; sicher bekannte Karten zählen 1, ein unbekannter Raub oder Abwurf verteilt sich anteilig (bei zwei Kandidaten also je 0,5). Angebote, Annahmen, Monopol und die Wahl des Handelspartners stützen sich darauf.
 - **Bots handeln lebhafter und zielgerichteter:** Sie suchen Angebote aus allen sinnvollen Zielen – Siedlung, Stadt, Entwicklungskarte, Straße und Schiff – und schlagen auch ungleiche Verhältnisse wie 2:1 oder 2:2 vor. Abgegeben wird möglichst nur, was in keiner Richtung fehlt. Ein Angebot unterbleibt, wenn das öffentliche Wissen den gewünschten Rohstoff bei den Mitspielern als nicht vorhanden ausweist. Das Monopol wird nur gespielt, wenn der erwartete Gewinn das Ziel wirklich voranbringt. Angebote gehen weiterhin an alle; bestätigt wird aber nur mit einem passenden Partner, und statt einem kurz vor dem Sieg stehenden Gegner zu helfen, wird das Angebot zurückgezogen. Rückständige Mitspieler werden bevorzugt und dürfen auch ein neutrales Angebot annehmen. In der Arena steigt die Zahl der Spielerhandel je Partie dadurch von rund 7 auf rund 26.
