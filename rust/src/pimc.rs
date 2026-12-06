@@ -1,0 +1,421 @@
+//! Wertgeführter Bot (PIMC-Lite) für die Arena.
+//!
+//! Der normale Strategie-Bot wählt wie gewohnt eine Aktion. Ist es ein Bau (Siedlung, Stadt,
+//! Straße oder Schiff), werden die Alternativen an anderen Plätzen mit dem Value-Net
+//! verglichen: Für jede Aktion werden mehrere plausible Welten aus dem öffentlichen
+//! Kartenwissen gezogen, die Aktion angewendet und die Partie bis zum nächsten Zugbeginn
+//! des Spielers weitergespielt. Bewertet wird dort mit dem Value-Net.
+//!
+//! Grenzen: Nur Bauplätze werden verglichen (die Entscheidung „bauen oder nicht“ bleibt beim
+//! Strategie-Bot), Entwicklungskarten der Gegner werden nicht neu gezogen, und das Netz
+//! kennt nur Zustände zu Zugbeginn. Ohne Value-Net oder mit weniger als zwei Kandidaten
+//! verhält sich der Bot wie der normale Strategie-Bot.
+
+use std::sync::{Arc, Mutex};
+
+use serde_json::Value;
+
+use crate::botplay::{bot_play_with, draw_style, nimm_letzte_aktion, BotParams};
+use crate::game::{Game, GameError};
+use crate::model::Hand;
+use crate::rng::Rng;
+use crate::rules::RES;
+use crate::value_net::{features, Netz};
+
+/// Stellschrauben des wertgeführten Spiels.
+#[derive(Clone, Debug)]
+pub struct Konfig {
+    /// Zahl der gezogenen Welten je Kandidat.
+    pub welten: usize,
+    /// Höchstens so viele Bauplätze werden verglichen (der Bot-Zug ist immer dabei);
+    /// 0 oder 1 schaltet den Vergleich ab (nur der normale Bot-Zug wird ausgeführt).
+    pub kandidaten: usize,
+    /// Obergrenze an Aktionen je Rollout (Schutz vor zähen Partien).
+    pub max_aktionen: u32,
+    /// Welche Bauarten verglichen werden.
+    pub bauten: Bauten,
+}
+
+impl Default for Konfig {
+    fn default() -> Self {
+        Konfig { welten: 4, kandidaten: 6, max_aktionen: 200, bauten: Bauten::ALLE }
+    }
+}
+
+/// Auswahl der Bauarten für den Platzvergleich.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Bauten(u8);
+
+impl Bauten {
+    pub const ALLE: Bauten = Bauten(0b1111);
+
+    pub fn aus_text(s: &str) -> Result<Bauten, String> {
+        let mut m = 0u8;
+        for teil in s.split(',') {
+            match teil.trim() {
+                "" => {}
+                "siedlung" => m |= 1,
+                "stadt" => m |= 2,
+                "strasse" => m |= 4,
+                "schiff" => m |= 8,
+                other => {
+                    return Err(format!(
+                        "--pimc-bauten: unbekannt {other} (siedlung, stadt, strasse, schiff)"
+                    ))
+                }
+            }
+        }
+        if m == 0 {
+            return Err("--pimc-bauten: keine Bauart angegeben".into());
+        }
+        Ok(Bauten(m))
+    }
+
+    pub fn erlaubt(&self, typ: &str) -> bool {
+        let bit = match typ {
+            "build_settlement" => 1,
+            "build_city" => 2,
+            "build_road" => 4,
+            "build_ship" => 8,
+            _ => 0,
+        };
+        bit != 0 && self.0 & bit != 0
+    }
+}
+
+fn pips(n: Option<u32>) -> f64 {
+    match n {
+        Some(n) if n > 0 => 6.0 - (7.0 - n as f64).abs(),
+        _ => 0.0,
+    }
+}
+
+/// Hand eines Mitspielers so ziehen, dass Summe und sichere Karten stimmen.
+fn hand_aus_wissen(w: [f64; 5], s: [f64; 5], h: u32, rng: &mut Rng) -> Hand {
+    let mut counts = [0u32; 5];
+    let mut rest = h as i64;
+    for i in 0..5 {
+        let n = s[i].floor().max(0.0) as u32;
+        counts[i] = n;
+        rest -= n as i64;
+    }
+    // Widersprüchliches Wissen: sicher ist nie mehr als die Hand fasst.
+    if rest < 0 {
+        let mut ueber = (-rest) as u32;
+        while ueber > 0 {
+            let i = (0..5)
+                .filter(|i| counts[*i] > 0)
+                .max_by(|a, b| counts[*a].cmp(&counts[*b]))
+                .unwrap_or(0);
+            counts[i] -= 1;
+            ueber -= 1;
+            rest += 1;
+        }
+    }
+    let mut gew = [0.0f64; 5];
+    for i in 0..5 {
+        gew[i] = (w[i] - s[i]).max(0.0);
+    }
+    for _ in 0..rest.max(0) {
+        let sum: f64 = gew.iter().sum();
+        let mut x = rng.next_f64() * if sum > 0.0 { sum } else { 5.0 };
+        let mut pick = 4;
+        for i in 0..5 {
+            let g = if sum > 0.0 { gew[i] } else { 1.0 };
+            if x < g {
+                pick = i;
+                break;
+            }
+            x -= g;
+        }
+        counts[pick] += 1;
+    }
+    let mut hand = Hand::default();
+    for (i, r) in RES.iter().enumerate() {
+        hand.set(r, counts[i]);
+    }
+    hand
+}
+
+/// Plausible Welt: fremde Hände gemäß dem öffentlichen Kartenwissen neu ziehen.
+fn determinisiere(game: &Game, pid: usize, seed: u32) -> Game {
+    let mut g = game.clone();
+    g.rnd = Arc::new(Mutex::new(Rng::seeded(seed)));
+    g.lens = None;
+    g.len_key = None;
+    let mut rng = Rng::seeded(seed ^ 0x9E37_79B9);
+    // Auch der Entwicklungskartenstapel ist verdeckt; seine Reihenfolge wird mitgezogen.
+    if g.S.deck.len() > 1 {
+        for i in (1..g.S.deck.len()).rev() {
+            let j = rng.below(i + 1);
+            g.S.deck.swap(i, j);
+        }
+    }
+    for q in 0..g.S.players.len() {
+        if q == pid {
+            continue;
+        }
+        let h = game.hand_size(q);
+        let w = game.S.wissen.hand.get(q).copied().unwrap_or([0.0; 5]);
+        let s = game.S.wissen.sicher.get(q).copied().unwrap_or([0.0; 5]);
+        g.S.players[q].hand = hand_aus_wissen(w, s, h, &mut rng);
+    }
+    g
+}
+
+/// Wie gut ist ein Bauplatz ohne Kenntnis verdeckter Hände? Dient nur der Auswahl der
+/// Kandidaten, nicht der Bewertung.
+fn platz_wert(game: &Game, ort: &str, typ: &str) -> f64 {
+    if typ == "build_settlement" || typ == "build_city" {
+        return crate::geom::vert_hexes(ort)
+            .iter()
+            .filter_map(|h| game.S.hexes.get(h))
+            .map(|h| pips(h.n))
+            .sum();
+    }
+    crate::geom::edge_verts(ort)
+        .iter()
+        .map(|v| {
+            crate::geom::vert_hexes(v)
+                .iter()
+                .filter_map(|h| game.S.hexes.get(h))
+                .map(|h| pips(h.n))
+                .fold(0.0, f64::max)
+        })
+        .fold(0.0, f64::max)
+}
+
+fn feld_und_schluessel(typ: &str) -> Option<(&'static str, &'static str)> {
+    match typ {
+        "build_settlement" => Some(("settlement", "v")),
+        "build_city" => Some(("city", "v")),
+        "build_road" => Some(("road", "e")),
+        "build_ship" => Some(("ship", "e")),
+        _ => None,
+    }
+}
+
+/// Kandidaten für den Vergleich: der Bot-Zug zuerst, dann die besten anderen Plätze.
+fn kandidaten(game: &mut Game, pid: usize, aktion: &Value, max: usize) -> Vec<Value> {
+    if max < 2 {
+        return Vec::new();
+    }
+    let typ = match aktion.get("type").and_then(|x| x.as_str()) {
+        Some(t) => t.to_string(),
+        None => return Vec::new(),
+    };
+    let (feld, schluessel) = match feld_und_schluessel(&typ) {
+        Some(x) => x,
+        None => return Vec::new(),
+    };
+    let v = game.view(Some(pid));
+    let mut orte: Vec<String> = v
+        .get("legal")
+        .and_then(|l| l.get(feld))
+        .and_then(|a| a.as_array())
+        .map(|a| a.iter().filter_map(|x| x.as_str().map(|s| s.to_string())).collect())
+        .unwrap_or_default();
+    let gewaehlt = aktion.get(schluessel).and_then(|x| x.as_str()).unwrap_or("");
+    orte.retain(|x| x != gewaehlt);
+    orte.sort_by(|a, b| {
+        platz_wert(game, b, &typ)
+            .partial_cmp(&platz_wert(game, a, &typ))
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+    let mut out = vec![aktion.clone()];
+    for ort in orte.into_iter().take(max - 1) {
+        let mut a = serde_json::Map::new();
+        a.insert("type".into(), Value::from(typ.clone()));
+        a.insert(schluessel.into(), Value::from(ort));
+        out.push(Value::Object(a));
+    }
+    out
+}
+
+/// Bis zum nächsten Zugbeginn von `pid` spielen und dort bewerten. Jeder Platz spielt mit
+/// seinen eigenen Parametern.
+fn rolloute(
+    mut g: Game,
+    pid: usize,
+    params: &[&BotParams],
+    net: &Netz,
+    seed: u32,
+    max_aktionen: u32,
+) -> f64 {
+    let n = g.S.players.len();
+    let rnd = Arc::new(Mutex::new(Rng::seeded(seed ^ 0x85EB_CA6B)));
+    let mut now: i64 = 1_000_000;
+    let mut weg = false;
+    let mut zurueck = false;
+    for _ in 0..max_aktionen {
+        if g.S.phase == "ended" {
+            break;
+        }
+        if g.S.phase == "main" {
+            if g.S.turn != pid {
+                weg = true;
+            } else if weg && g.S.sbp.is_none() {
+                zurueck = true;
+                break;
+            }
+        }
+        let mut changed = false;
+        for q in 0..n {
+            if g.S.phase == "ended" {
+                break;
+            }
+            let p = params.get(q).copied().unwrap_or(params[0]);
+            if let Ok(true) = bot_play_with(&mut g, q, None, &rnd, now, p) {
+                changed = true;
+            }
+        }
+        now += 800;
+        if !changed {
+            break;
+        }
+    }
+    if g.S.phase == "ended" {
+        return match g.S.winner {
+            Some(w) => if w == pid { 1.0 } else { 0.0 },
+            None => 0.5,
+        };
+    }
+    // Ohne Rückkehr zum eigenen Zugbeginn wäre die Bewertung außerhalb der Trainingslage.
+    if !zurueck {
+        return 0.5;
+    }
+    g.wissen_vorbereiten();
+    let v = g.view(Some(pid));
+    let f = features(&g, &v, pid);
+    net.wert(&f)
+}
+
+fn wert_der_aktion(
+    game: &Game,
+    pid: usize,
+    aktion: &Value,
+    params: &[&BotParams],
+    net: &Netz,
+    konfig: &Konfig,
+    seed: u32,
+) -> Option<f64> {
+    let mut summe = 0.0;
+    for w in 0..konfig.welten.max(1) {
+        let s = seed.wrapping_add((w as u32).wrapping_mul(0x9E37_79B9));
+        let mut welt = determinisiere(game, pid, s);
+        if welt.act(pid, aktion).is_err() {
+            return None;
+        }
+        summe += rolloute(welt, pid, params, net, s, konfig.max_aktionen);
+    }
+    Some(summe / konfig.welten.max(1) as f64)
+}
+
+/// Einen Zug des wertgeführten Bots ausführen. Gibt wie `bot_play_with` zurück, ob eine
+/// Aktion ausgeführt wurde.
+pub fn zug(
+    game: &mut Game,
+    pid: usize,
+    params: &[&BotParams],
+    net: &Netz,
+    rnd: &Arc<Mutex<Rng>>,
+    now: i64,
+    konfig: &Konfig,
+) -> Result<bool, GameError> {
+    let meine = params.get(pid).copied().unwrap_or(params[0]);
+    if game.S.phase != "setup" && game.S.phase != "main" {
+        return Ok(false);
+    }
+    // Nur wenn dieser Platz gerade etwas tun muss, lohnt die Kopie für den Bot-Zug.
+    let must = game.S.sbp.as_ref().and_then(|s| s.pid).unwrap_or(game.S.turn) == pid
+        || game.S.pend.discard.contains_key(&pid)
+        || game.S.pend.gold.contains_key(&pid)
+        || game.S.trade.is_some();
+    if !must || game.pl(pid).left {
+        return Ok(false);
+    }
+    if game.pl(pid).bot_style.is_none() && meine.style.is_none() {
+        let s = draw_style(rnd);
+        game.pl_mut(pid).bot_style = Some(s);
+    }
+    // Der normale Bot entscheidet auf einer Kopie; die Aktion wird danach auf dem echten
+    // Spiel ausgeführt. So bleibt der Zufallsstrom des Spiels unberührt.
+    let seed = rnd.lock().unwrap().below(u32::MAX as usize) as u32;
+    let mut probe = game.clone();
+    probe.rnd = Arc::new(Mutex::new(Rng::seeded(seed)));
+    let prnd = probe.rnd.clone();
+    nimm_letzte_aktion();
+    bot_play_with(&mut probe, pid, None, &prnd, now, meine)?;
+    let aktion = match nimm_letzte_aktion() {
+        Some(a) => a,
+        // Kein erfassbarer Zug (etwa einfacher Testspieler bei schwacher Stufe): normal spielen.
+        None => return bot_play_with(game, pid, None, rnd, now, meine),
+    };
+    game.pl_mut(pid).bm = probe.pl(pid).bm.clone();
+
+    game.wissen_vorbereiten();
+    let typ = aktion.get("type").and_then(|x| x.as_str()).unwrap_or("");
+    if !konfig.bauten.erlaubt(typ) {
+        game.act(pid, &aktion)?;
+        return Ok(true);
+    }
+    let kandidaten = kandidaten(game, pid, &aktion, konfig.kandidaten);
+    if kandidaten.len() < 2 {
+        game.act(pid, &aktion)?;
+        return Ok(true);
+    }
+    let mut beste = (f64::NEG_INFINITY, 0usize);
+    for (i, k) in kandidaten.iter().enumerate() {
+        // Gleiche Welten für alle Kandidaten (Common Random Numbers), damit der Vergleich
+        // nicht am Zufall der Stichprobe hängt.
+        if let Some(w) = wert_der_aktion(game, pid, k, params, net, konfig, seed) {
+            if w > beste.0 {
+                beste = (w, i);
+            }
+        }
+    }
+    let wahl = match beste.0.is_finite() {
+        true => &kandidaten[beste.1],
+        false => &aktion,
+    };
+    game.act(pid, wahl)?;
+    Ok(true)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hand_aus_wissen_haelt_summe_und_sichere_karten() {
+        let mut rng = Rng::seeded(1);
+        for _ in 0..200 {
+            let h = hand_aus_wissen(
+                [2.4, 1.2, 0.8, 0.3, 0.0],
+                [1.0, 0.0, 0.0, 0.0, 0.0],
+                7,
+                &mut rng,
+            );
+            assert_eq!(h.sum(), 7);
+            assert!(h.holz >= 1);
+        }
+    }
+
+    #[test]
+    fn widerspruechliches_wissen_wird_gekuerzt() {
+        let mut rng = Rng::seeded(2);
+        let h = hand_aus_wissen([5.0, 5.0, 0.0, 0.0, 0.0], [5.0, 5.0, 0.0, 0.0, 0.0], 3, &mut rng);
+        assert_eq!(h.sum(), 3);
+    }
+
+    #[test]
+    fn bauten_auswahl_liest_text() {
+        let b = Bauten::aus_text("siedlung,stadt").unwrap();
+        assert!(b.erlaubt("build_settlement"));
+        assert!(b.erlaubt("build_city"));
+        assert!(!b.erlaubt("build_road"));
+        assert!(!b.erlaubt("trade_offer"));
+        assert!(Bauten::aus_text("quatsch").is_err());
+        assert!(Bauten::aus_text("").is_err());
+    }
+}

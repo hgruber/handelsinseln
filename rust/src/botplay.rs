@@ -1,6 +1,7 @@
 // Bot-Spieler mit Strategie – Portierung von server/botplay.js.
 // Drei Persönlichkeiten (Baumeister, Händler, Ritter) auf einer gemeinsamen Bewertungslogik.
 // Bots nutzen nur öffentliche Informationen (Sicht), nie fremde Handkarten.
+use std::cell::RefCell;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use indexmap::{IndexMap, IndexSet};
@@ -156,7 +157,7 @@ fn persona_mix(w: &[f64; 3], params: &BotParams) -> Persona {
 }
 
 /// Zufällige Mischung (gleichverteilt auf dem Simplex).
-fn draw_style(rnd: &Arc<Mutex<Rng>>) -> [f64; 3] {
+pub fn draw_style(rnd: &Arc<Mutex<Rng>>) -> [f64; 3] {
     let mut e = [0.0; 3];
     for x in e.iter_mut() {
         *x = -(1.0 - r(rnd)).max(1e-12).ln();
@@ -222,7 +223,19 @@ fn best_of<T: Clone>(arr: &[T], f: impl Fn(&T) -> f64) -> Option<T> {
 fn commit(game: &mut Game, pid: usize, bm: &BotMemory) {
     game.pl_mut(pid).bm = Some(bm.clone());
 }
+
+thread_local! {
+    /// Letzte vom Strategie-Bot gewählte Aktion (für den wertgeführten Bot).
+    static LETZTE_AKTION: RefCell<Option<Value>> = const { RefCell::new(None) };
+}
+
+/// Die zuletzt vom Strategie-Bot gewählte Aktion abholen (und den Merker leeren).
+pub fn nimm_letzte_aktion() -> Option<Value> {
+    LETZTE_AKTION.with(|c| c.borrow_mut().take())
+}
+
 fn act(game: &mut Game, pid: usize, bm: &BotMemory, a: Value) -> Result<bool, GameError> {
+    LETZTE_AKTION.with(|c| *c.borrow_mut() = Some(a.clone()));
     commit(game, pid, bm);
     game.act(pid, &a)?;
     Ok(true)

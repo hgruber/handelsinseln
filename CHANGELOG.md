@@ -4,6 +4,10 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
 ## [Unveröffentlicht]
 
+### Hinzugefügt
+- **Value-Net in Rust:** `scripts/value_net.py --export-json` schreibt das trainierte Modell als JSON samt Prüfzeilen; `rust/src/value_net.rs` rechnet es ohne PyTorch nach, und `rust/tests/value_net.rs` prüft die Parität. Die Merkmale für den Arena-Export liegen jetzt an einer Stelle (`value_net::features`).
+- **Wertgeführter Bot in der Arena (PIMC-Lite):** Der Typ `wert` vergleicht bei einem Bau die Bauplätze mit dem Value-Net. Für jeden Kandidaten werden mehrere Welten aus dem öffentlichen Kartenwissen gezogen, die Partie bis zum nächsten Zugbeginn weitergespielt und dort bewertet (`--wert DATEI`, `--welten K`, `--kandidaten N`, `--pimc-aktionen N`, `--pimc-bauten LISTE`). `--pimc-bauten` beschränkt den Vergleich auf siedlung/stadt/strasse/schiff, `--kandidaten 0` schaltet ihn ab. Ohne Netz verhält sich der Typ wie ein normaler Strategie-Bot. Details und Grenzen: `docs/value-net.md`.
+
 ## [1.2.7] - 2026-12-06
 
 ### Geändert

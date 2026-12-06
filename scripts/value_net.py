@@ -8,6 +8,11 @@ Partie nicht auf beiden Seiten landen.
 
 Aufruf (auf dem Threadripper mit der PyTorch-Umgebung):
   /tmp/venv-bot/bin/python scripts/value_net.py --csv value.csv --out value-net
+
+Für die Rust-Inferenz (Arena-Typ `wert`):
+  ... --export-json value-net-rust.json
+  Die Datei enthält Gewichte, Mittel/Streuung und einige Prüfzeilen samt
+  PyTorch-Wahrscheinlichkeit; `rust/tests/value_net.rs` prüft die Parität.
 """
 import argparse
 import json
@@ -92,6 +97,32 @@ def kennzahlen(y, p):
     }
 
 
+def exportiere_json(model, mittel, streuung, hidden, pfad, probe_x, probe_p):
+    """Modell als JSON für die Rust-Inferenz schreiben (Gewichte in PyTorch-Reihenfolge)."""
+    sd = model.state_dict()
+    layers = []
+    i = 0
+    while f"net.{i}.weight" in sd:
+        w = sd[f"net.{i}.weight"].detach().cpu().double().numpy().tolist()
+        b = sd[f"net.{i}.bias"].detach().cpu().double().numpy().tolist()
+        layers.append({"w": w, "b": b})
+        i += 2
+    daten = {
+        "features": int(len(mittel)),
+        "hidden": [int(h) for h in hidden],
+        "mean": [float(x) for x in mittel],
+        "std": [float(x) for x in streuung],
+        "layers": layers,
+        "probe": {
+            "rows": [[float(x) for x in row] for row in probe_x],
+            "p": [float(x) for x in probe_p],
+        },
+    }
+    with open(pfad, "w", encoding="utf-8") as f:
+        json.dump(daten, f, ensure_ascii=False)
+    print(f"Rust-Modell: {pfad} ({len(layers)} Schichten, {len(probe_x)} Prüfzeilen)")
+
+
 def main():
     ap = argparse.ArgumentParser(description="Value-Net auf Arena-Partien trainieren")
     ap.add_argument("--csv", required=True)
@@ -104,6 +135,8 @@ def main():
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--threads", type=int, default=24)
     ap.add_argument("--geduld", type=int, default=6, help="Epochen ohne bessere Prüf-AUC")
+    ap.add_argument("--export-json", default=None, help="Modell als JSON für Rust schreiben")
+    ap.add_argument("--probe", type=int, default=8, help="Prüfzeilen im Modell-JSON")
     args = ap.parse_args()
 
     torch.manual_seed(args.seed)
@@ -183,6 +216,16 @@ def main():
     with torch.no_grad():
         ptr = torch.sigmoid(model(xtr.to(geraet))).cpu().numpy()
         pva = torch.sigmoid(model(xva.to(geraet))).cpu().numpy()
+    if args.export_json:
+        idx = np.where(va)[0][: max(0, args.probe)]
+        probe_x = x[idx]
+        if len(idx):
+            px = torch.from_numpy(((probe_x - mittel) / streuung).astype(np.float32)).to(geraet)
+            with torch.no_grad():
+                probe_p = torch.sigmoid(model(px)).cpu().numpy()
+        else:
+            probe_p = np.zeros(0)
+        exportiere_json(model, mittel, streuung, hidden, args.export_json, probe_x, probe_p)
     bericht = {
         "csv": args.csv,
         "geraet": str(geraet),
