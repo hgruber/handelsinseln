@@ -525,6 +525,7 @@ fn main() {
     let mut jobs_max = 0usize;
     let mut zeitlimit: u64 = 0;
     let mut export_pfad: Option<String> = None;
+    let mut ergebnisse_pfad: Option<String> = None;
     let mut wert_pfad: Option<String> = None;
     let mut welten: usize = 4;
     let mut kandidaten: usize = 6;
@@ -563,6 +564,7 @@ fn main() {
             "--jobs" => jobs_max = wert(i).parse().expect("--jobs: Zahl erwartet"),
             "--zeitlimit" => zeitlimit = wert(i).parse().expect("--zeitlimit: Sekunden erwartet"),
             "--export" => export_pfad = Some(wert(i)),
+            "--ergebnisse" => ergebnisse_pfad = Some(wert(i)),
             "--wert" => wert_pfad = Some(wert(i)),
             "--welten" => welten = wert(i).parse().expect("--welten: Zahl erwartet"),
             "--kandidaten" => kandidaten = wert(i).parse().expect("--kandidaten: Zahl erwartet"),
@@ -583,6 +585,7 @@ fn main() {
                 println!("--json gibt eine maschinenlesbare Zusammenfassung mit 95-%-Bereich aus.");
                 println!("--zeitlimit bricht zähe Partien nach SEK Sekunden ab (0 = ohne Grenze; gut fürs Tuning).");
                 println!("--export schreibt je Zug eine Merkmalszeile mit Spielausgang als CSV (Value-Net).");
+                println!("--ergebnisse schreibt je beendeter Partie Seed und Sieger-Label als CSV (A/B-Auswertung).");
                 println!("--wert lädt ein Value-Net (JSON); Typ wert vergleicht damit Bauplätze über K Welten (--welten, --kandidaten).");
                 println!("--pimc-bauten begrenzt den Vergleich auf siedlung,stadt,strasse,schiff; --kandidaten 0 schaltet ihn ab.");
                 return;
@@ -679,6 +682,26 @@ fn main() {
         .collect();
     let mut alle: Vec<_> = laeufe.into_iter().flat_map(|h| h.join().unwrap()).collect();
     alle.sort_by_key(|x| x.0);
+
+    if let Some(pfad) = ergebnisse_pfad {
+        let file = File::create(&pfad).unwrap_or_else(|e| {
+            eprintln!("--ergebnisse {pfad}: {e}");
+            std::process::exit(2)
+        });
+        let mut w = BufWriter::new(file);
+        writeln!(w, "seed,sieger").ok();
+        for (n, labels, r) in &alle {
+            if let Ok(e) = r {
+                let sieger = e
+                    .sieger
+                    .and_then(|p| labels.get(p))
+                    .cloned()
+                    .unwrap_or_default();
+                writeln!(w, "{},{}", seed.wrapping_add(*n), sieger).ok();
+            }
+        }
+        w.flush().ok();
+    }
 
     let (mut fehler, mut ohne, mut zuege) = (0u32, 0u32, 0u64);
     let (mut langsamste, mut aktionen_max) = (0u64, 0u32);

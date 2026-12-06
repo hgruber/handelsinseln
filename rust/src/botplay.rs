@@ -227,6 +227,8 @@ fn commit(game: &mut Game, pid: usize, bm: &BotMemory) {
 thread_local! {
     /// Letzte vom Strategie-Bot gewählte Aktion (für den wertgeführten Bot).
     static LETZTE_AKTION: RefCell<Option<Value>> = const { RefCell::new(None) };
+    /// Nur erfassen, nicht ausführen (Probe für den wertgeführten Bot).
+    static NUR_ERFASSEN: RefCell<bool> = const { RefCell::new(false) };
 }
 
 /// Die zuletzt vom Strategie-Bot gewählte Aktion abholen (und den Merker leeren).
@@ -234,9 +236,37 @@ pub fn nimm_letzte_aktion() -> Option<Value> {
     LETZTE_AKTION.with(|c| c.borrow_mut().take())
 }
 
+/// Schaltet den Bot in den Nur-Erfassen-Modus: `act` merkt sich die Aktion, führt sie aber
+/// nicht aus. Der Wächter stellt den Normalbetrieb beim Verlassen wieder her.
+pub struct Erfassung;
+
+impl Drop for Erfassung {
+    fn drop(&mut self) {
+        NUR_ERFASSEN.with(|f| *f.borrow_mut() = false);
+    }
+}
+
+pub fn erfasse_naechste_aktion() -> Erfassung {
+    NUR_ERFASSEN.with(|f| *f.borrow_mut() = true);
+    Erfassung
+}
+
 fn act(game: &mut Game, pid: usize, bm: &BotMemory, a: Value) -> Result<bool, GameError> {
     LETZTE_AKTION.with(|c| *c.borrow_mut() = Some(a.clone()));
     commit(game, pid, bm);
+    if NUR_ERFASSEN.with(|f| *f.borrow()) {
+        return Ok(true);
+    }
+    game.act(pid, &a)?;
+    Ok(true)
+}
+
+/// Wie `act`, aber ohne `bm` zu sichern (Handelsbestätigung setzt das Gedächtnis nicht neu).
+fn act_ohne_commit(game: &mut Game, pid: usize, a: Value) -> Result<bool, GameError> {
+    LETZTE_AKTION.with(|c| *c.borrow_mut() = Some(a.clone()));
+    if NUR_ERFASSEN.with(|f| *f.borrow()) {
+        return Ok(true);
+    }
     game.act(pid, &a)?;
     Ok(true)
 }
@@ -1480,10 +1510,10 @@ pub fn bot_play_with(
                 }
             }
             if let Some((_, w)) = best {
-                match game.act(pid, &serde_json::json!({"type": "trade_confirm", "with": w})) {
-                    Ok(()) => return Ok(true),
-                    Err(_) => return act(game, pid, &bm, serde_json::json!({"type": "trade_cancel"})),
-                }
+                return match act_ohne_commit(game, pid, serde_json::json!({"type": "trade_confirm", "with": w})) {
+                    Ok(ok) => Ok(ok),
+                    Err(_) => act(game, pid, &bm, serde_json::json!({"type": "trade_cancel"})),
+                };
             }
             let waiting = others.iter().any(|&id| {
                 rs.get(&id.to_string()).is_none()

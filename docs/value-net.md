@@ -87,24 +87,25 @@ Plätze (der Zug des Strategie-Bots ist immer dabei), `--pimc-aktionen` die Akti
 Mit den Standardwerten (4 Welten, 6 Kandidaten) kostet eine Partie auf vier Kernen rund sechs
 Sekunden; für einen ersten A/B sind `--welten 2 --kandidaten 4` etwa dreimal schneller.
 
-## Erster A/B-Lauf
+## Probe und A/B
 
-5.000 Partien je Arm, klassisch mit vier Spielern, Seed 3.000.000, `--welten 2 --kandidaten 4`:
+Der normale Strategie-Bot entscheidet auf einer Kopie des Spiels. Dort wird seine Aktion nur
+**erfasst, nicht ausgeführt**, und zwar mit demselben Zufallsstrom wie in der Kontrolle; danach
+wird sie auf dem echten Spiel ausgeführt. So bleibt der Wert-Platz bis zur ersten
+PIMC-Übersteuerung im selben Spielverlauf wie ein normaler Bot. `--kandidaten 0` lässt nur
+diesen Probepfad laufen und dient als Harness-Kontrolle: Er sollte sich wie ein normaler Bot
+verhalten und zeigt, was allein die Probe kostet.
 
-| Arm | Siege | Quote | 95-%-Bereich |
-|---|---:|---:|---|
-| Wert-Bot (erster Platz) | 1.213 / 4.999 | 24,26 % | 23,10–25,47 % |
-| Kontrolle, normaler Bot (erster Platz) | 1.264 / 4.998 | 25,29 % | 24,10–26,51 % |
+`arena --ergebnisse DATEI` schreibt je beendeter Partie Seed und Sieger-Label als CSV; damit
+lassen sich die Arme gemeinsam mit derselben Seed-Reihe auswerten.
 
-Die Differenz beträgt −1,03 Prozentpunkte (95-%-Bereich −2,72 bis +0,67): Der wertgeführte
-Bot ist in dieser Einstellung **nicht besser**, der Unterschied ist aber nicht signifikant.
-Innerhalb des Wert-Arms lag der Wert-Platz 0,98 Punkte unter den übrigen Plätzen, in der
-Kontrolle der erste Platz 0,39 Punkte darüber. Abbrüche durch das Zeitlimit: 1 bzw. 2 von
-5.000 Partien.
+Ein erster Lauf mit der früheren Probe (eigener Zufallsstrom, veralteter Aktionsmerker) wurde
+**verworfen**; seine Zahlen sind nicht aussagekräftig. Die neuen Läufe verwenden den
+gemeinsamen Zufallsstrom, die Harness-Kontrolle und `--ergebnisse`.
 
-Nächster Schritt: PIMC nur für **Siedlungen und Städte** (wenige, folgenreiche Entscheidungen)
-und dafür mehr Welten (4); Straßen und Schiffe bleiben beim Heuristik-Bot. Der viele und
-rauschhafte Straßenvergleich ist der wahrscheinlichste Grund für den leichten Rückstand.
+Nächster Test: PIMC nur für **Siedlungen und Städte** (wenige, folgenreiche Entscheidungen)
+mit vier Welten; Straßen und Schiffe bleiben beim Heuristik-Bot. Danach wird das Modell mit
+den finalen Bot-Parametern neu trainiert und derselbe Vergleich wiederholt.
 
 Grenzen des ersten Schritts:
 

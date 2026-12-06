@@ -15,7 +15,9 @@ use std::sync::{Arc, Mutex};
 
 use serde_json::Value;
 
-use crate::botplay::{bot_play_with, draw_style, nimm_letzte_aktion, BotParams};
+use crate::botplay::{
+    bot_play_with, draw_style, erfasse_naechste_aktion, nimm_letzte_aktion, BotParams,
+};
 use crate::game::{Game, GameError};
 use crate::model::Hand;
 use crate::rng::Rng;
@@ -326,30 +328,41 @@ pub fn zug(
     if game.S.phase != "setup" && game.S.phase != "main" {
         return Ok(false);
     }
+    if game.pl(pid).left {
+        return Ok(false);
+    }
+    // Reihenfolge wie in `bot_play_with`: Stil ziehen, bevor die Pflichtprüfung abbricht.
+    if game.pl(pid).bot_style.is_none() && meine.style.is_none() {
+        let s = draw_style(rnd);
+        game.pl_mut(pid).bot_style = Some(s);
+    }
     // Nur wenn dieser Platz gerade etwas tun muss, lohnt die Kopie für den Bot-Zug.
     let must = game.S.sbp.as_ref().and_then(|s| s.pid).unwrap_or(game.S.turn) == pid
         || game.S.pend.discard.contains_key(&pid)
         || game.S.pend.gold.contains_key(&pid)
         || game.S.trade.is_some();
-    if !must || game.pl(pid).left {
+    if !must {
         return Ok(false);
     }
-    if game.pl(pid).bot_style.is_none() && meine.style.is_none() {
-        let s = draw_style(rnd);
-        game.pl_mut(pid).bot_style = Some(s);
-    }
-    // Der normale Bot entscheidet auf einer Kopie; die Aktion wird danach auf dem echten
-    // Spiel ausgeführt. So bleibt der Zufallsstrom des Spiels unberührt.
-    let seed = rnd.lock().unwrap().below(u32::MAX as usize) as u32;
+    // Der normale Bot entscheidet auf einer Kopie und verbraucht dabei denselben
+    // Zufallsstrom wie in der Kontrolle; seine Aktion wird danach auf dem echten Spiel
+    // ausgeführt. So bleiben beide Arme bis zur ersten PIMC-Übersteuerung identisch.
+    game.wissen_vorbereiten();
     let mut probe = game.clone();
-    probe.rnd = Arc::new(Mutex::new(Rng::seeded(seed)));
-    let prnd = probe.rnd.clone();
+    probe.lens = None;
+    probe.len_key = None;
     nimm_letzte_aktion();
-    bot_play_with(&mut probe, pid, None, &prnd, now, meine)?;
-    let aktion = match nimm_letzte_aktion() {
+    let (ok, aktion) = {
+        let _erfassung = erfasse_naechste_aktion();
+        let r = bot_play_with(&mut probe, pid, None, rnd, now, meine)?;
+        (r, nimm_letzte_aktion())
+    };
+    let aktion = match aktion {
         Some(a) => a,
-        // Kein erfassbarer Zug (etwa einfacher Testspieler bei schwacher Stufe): normal spielen.
-        None => return bot_play_with(game, pid, None, rnd, now, meine),
+        // Der einfache Testspieler (Stufe leicht/mittel) läuft ohne Erfassung.
+        None if ok => return bot_play_with(game, pid, None, rnd, now, meine),
+        // Der Bot wartet in diesem Schritt (z. B. auf Handelsantworten): nichts tun.
+        None => return Ok(false),
     };
     game.pl_mut(pid).bm = probe.pl(pid).bm.clone();
 
@@ -364,6 +377,12 @@ pub fn zug(
         game.act(pid, &aktion)?;
         return Ok(true);
     }
+    // Aus dem Zustand abgeleitet, damit der Vergleich den echten Zufallsstrom nicht anfasst
+    // und beide Arme dieselben Welten sehen.
+    let seed = (game.S.turn_no as u32)
+        .wrapping_mul(0x9E37_79B9)
+        ^ (game.S.v as u32)
+        ^ (pid as u32).wrapping_mul(0x85EB_CA6B);
     let mut beste = (f64::NEG_INFINITY, 0usize);
     for (i, k) in kandidaten.iter().enumerate() {
         // Gleiche Welten für alle Kandidaten (Common Random Numbers), damit der Vergleich
