@@ -4,6 +4,14 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
 ## [Unveröffentlicht]
 
+### Geändert
+- **Bot-Strategie getunt:** Die numerischen Strategieparameter (Grundstile, Zielvorlieben, Handels-, Räuber- und Straßenbewertung) wurden per SPSA gegen den bisherigen Stand optimiert. Gegen drei alte Bots gewinnt der neue Stand in der Arena 31,4 % (95-%-Bereich 29,4–33,4 %; fair wären 25 %), im normalen Live-Verhalten mit gewürfeltem Stil 30,2 % gegen 23,3 % je altem Platz. Die Werte stehen in `rust/src/bot-params.json` und sind ins Binary eingebettet; `--params-dump` gibt sie aus.
+- **Bot-Arena schneller:** Der Strategie-Bot prüft Pflichtschritt und offenes Handelsangebot, bevor er die Sicht und die Bewertung aufbaut. In der Arena (24 Partien, 4 Kerne) sinkt die Laufzeit von 14,7 auf 10,2 Sekunden; die Ergebnisse bleiben gleich. Der Bot-Takt des Servers spart dieselbe Arbeit und entlastet damit auch den Raspberry Pi.
+
+### Hinzugefügt
+- **Arena mit Parameterdateien und maschinenlesbarer Ausgabe:** Jeder Platz kann mit `typ@datei.json` eigene Strategieparameter laden; `--params-dump` gibt die Standardwerte aus, `--jobs N` begrenzt die Threads, `--json` liefert Siegquoten samt 95-%-Bereich. `--zeitlimit SEK` bricht zähe Partien ab und die Ausgabe nennt die längste Partie samt Aktionen; ohne Grenze blockierte ein einzelnes zähes Spiel die ganze Auswertung. Ein Rauchtest in der CI spielt 40 Partien.
+- **Tuner für Bot-Parameter:** `scripts/tunen.py` optimiert die numerischen Strategieparameter per SPSA gegen einen festen Champion; beide Störungen spielen dieselben Seeds und laufen parallel mit je der halben Thread-Zahl. Zähe Partien werden nach `--zeitlimit` abgebrochen und als Niederlage gewertet. Die Startwerte stehen in `rust/src/bot-params.json`. Auf dem Threadripper (24 Threads) sind rund 26.000 Partien in einer halben Stunde möglich.
+
 ## [1.2.6] - 2026-12-06
 
 ### Geändert

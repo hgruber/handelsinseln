@@ -12,7 +12,7 @@
 use std::sync::{Arc, Mutex};
 
 use handelsinseln::bot::bot_act;
-use handelsinseln::botplay::bot_play;
+use handelsinseln::botplay::{bot_play_with, BotParams};
 use handelsinseln::game::Game;
 use handelsinseln::rng::Rng;
 use handelsinseln::wissen::hand_karten;
@@ -289,30 +289,61 @@ struct Ergebnis {
     punkte: Vec<i64>,
     handel: Vec<(u32, u32)>,
     zuege: u64,
+    aktionen: u32,
+    dauer_ms: u64,
     wissen: WissenWert,
 }
 
-/// Spielertyp `typ[/stufe]`: Strategie-Bot, `test` (Testspieler) oder `auto` (Auto-Modus).
+/// Spielertyp `typ[/stufe][@parameterdatei]`: Strategie-Bot, `test` (Testspieler) oder
+/// `auto` (Auto-Modus). Eine Parameterdatei setzt den Spielstil fest und lädt die
+/// Strategieparameter (z. B. `ritter@champion.json`).
+#[derive(Clone)]
 struct Typ {
     base: String,
+    label: String,
     stufe: Option<String>,
+    params: Option<BotParams>,
 }
 
 fn typ(k: &str) -> Typ {
-    let mut it = k.splitn(2, '/');
-    Typ { base: it.next().unwrap_or("").to_string(), stufe: it.next().map(|x| x.to_string()) }
+    let (spec, datei) = match k.rsplit_once('@') {
+        Some((a, b)) => (a, Some(b)),
+        None => (k, None),
+    };
+    let params = datei.map(|pfad| {
+        let text = std::fs::read_to_string(pfad).unwrap_or_else(|e| {
+            eprintln!("Parameterdatei {pfad}: {e}");
+            std::process::exit(2)
+        });
+        serde_json::from_str(&text).unwrap_or_else(|e| {
+            eprintln!("Parameterdatei {pfad}: {e}");
+            std::process::exit(2)
+        })
+    });
+    let mut it = spec.splitn(2, '/');
+    Typ {
+        base: it.next().unwrap_or("").to_string(),
+        label: k.to_string(),
+        stufe: it.next().map(|x| x.to_string()),
+        params,
+    }
 }
 
-fn partie(kinds: &[String], seed: u32, regeln: &Value, messen: bool) -> Result<Ergebnis, String> {
+fn partie(
+    typen: &[Typ],
+    seed: u32,
+    regeln: &Value,
+    messen: bool,
+    zeitlimit_ms: u64,
+) -> Result<Ergebnis, String> {
     let rnd = Arc::new(Mutex::new(Rng::seeded(seed)));
     let mut wissen = WissenWert::default();
     let mut g = Game::new(rnd.clone(), "arena", "Arena");
     g.join("Arena", COLORS[0], None, None).map_err(|e| e.0)?;
-    for i in 1..kinds.len() {
+    for i in 1..typen.len() {
         let p = g.new_player(&format!("Bot{i}"), COLORS[i], "biber", None);
         g.S.players.push(p);
     }
-    let typen: Vec<Typ> = kinds.iter().map(|k| typ(k)).collect();
     for (i, t) in typen.iter().enumerate() {
         let p = &mut g.S.players[i];
         p.name = format!("P{i}");
@@ -325,17 +356,23 @@ fn partie(kinds: &[String], seed: u32, regeln: &Value, messen: bool) -> Result<E
             }
         }
     }
-    g.S.settings.planned_players = kinds.len() as u32;
+    g.S.settings.planned_players = typen.len() as u32;
     g.regen();
     if regeln.as_object().map(|o| !o.is_empty()).unwrap_or(false) {
         g.set_settings(0, regeln).map_err(|e| e.0)?;
     }
     g.start(0).map_err(|e| e.0)?;
 
+    let standard = BotParams::default();
+    let start = std::time::Instant::now();
     let mut now: i64 = 1_000_000;
     let mut aktionen = 0u32;
     let mut leer = 0u32;
     while g.S.phase != "ended" {
+        // Ein zähes Spiel darf die ganze Auswertung nicht blockieren (Tuning mit fester Wanduhr).
+        if zeitlimit_ms > 0 && start.elapsed().as_millis() as u64 > zeitlimit_ms {
+            return Err(format!("Zeitlimit nach {aktionen} Aktionen"));
+        }
         let mut changed = false;
         for (pid, t) in typen.iter().enumerate() {
             if g.S.phase == "ended" {
@@ -346,7 +383,7 @@ fn partie(kinds: &[String], seed: u32, regeln: &Value, messen: bool) -> Result<E
                 "auto" => Ok(false),
                 "test" => bot_act(&mut g, pid, &rnd, false),
                 _ => {
-                    let r = bot_play(&mut g, pid, None, &rnd, now);
+                    let r = bot_play_with(&mut g, pid, None, &rnd, now, t.params.as_ref().unwrap_or(&standard));
                     match r {
                         Err(_) => bot_act(&mut g, pid, &rnd, true),
                         ok => ok,
@@ -376,8 +413,8 @@ fn partie(kinds: &[String], seed: u32, regeln: &Value, messen: bool) -> Result<E
     }
     Ok(Ergebnis {
         sieger: g.S.winner,
-        punkte: (0..kinds.len()).map(|p| g.vp(p)).collect(),
-        handel: (0..kinds.len())
+        punkte: (0..typen.len()).map(|p| g.vp(p)).collect(),
+        handel: (0..typen.len())
             .map(|p| {
                 g.S.stats
                     .as_ref()
@@ -387,8 +424,24 @@ fn partie(kinds: &[String], seed: u32, regeln: &Value, messen: bool) -> Result<E
             })
             .collect(),
         zuege: g.S.turn_no,
+        aktionen,
+        dauer_ms: start.elapsed().as_millis() as u64,
         wissen,
     })
+}
+
+/// 95-%-Wilson-Bereich einer Siegquote (Anteil, nicht Prozent).
+fn wilson(k: u32, n: u32) -> (f64, f64) {
+    if n == 0 {
+        return (0.0, 0.0);
+    }
+    let z: f64 = 1.959_963_984_540_054;
+    let n = n as f64;
+    let p = k as f64 / n;
+    let d = 1.0 + z * z / n;
+    let c = p + z * z / (2.0 * n);
+    let s = z * (p * (1.0 - p) / n + z * z / (4.0 * n * n)).sqrt();
+    ((c - s) / d, (c + s) / d)
 }
 
 fn main() {
@@ -397,6 +450,9 @@ fn main() {
     let mut spieler = "baumeister,haendler,ritter".to_string();
     let mut regeln = Value::Object(Default::default());
     let mut messen = false;
+    let mut json = false;
+    let mut jobs_max = 0usize;
+    let mut zeitlimit: u64 = 0;
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mut i = 0;
     let wert = |i: usize| -> String {
@@ -411,15 +467,33 @@ fn main() {
             i += 1;
             continue;
         }
+        if args[i] == "--json" {
+            json = true;
+            i += 1;
+            continue;
+        }
+        if args[i] == "--params-dump" {
+            let mut p = BotParams::default();
+            p.style = Some([1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0]);
+            println!("{}", serde_json::to_string_pretty(&p).unwrap());
+            return;
+        }
         match args[i].as_str() {
             "--partien" => partien = wert(i).parse().expect("--partien: Zahl erwartet"),
             "--seed" => seed = wert(i).parse().expect("--seed: Zahl erwartet"),
             "--spieler" => spieler = wert(i),
             "--regeln" => regeln = serde_json::from_str(&wert(i)).expect("--regeln: JSON erwartet"),
+            "--jobs" => jobs_max = wert(i).parse().expect("--jobs: Zahl erwartet"),
+            "--zeitlimit" => zeitlimit = wert(i).parse().expect("--zeitlimit: Sekunden erwartet"),
             "-h" | "--help" => {
-                println!("Aufruf: arena [--partien N] [--seed S] [--spieler a,b,c] [--regeln JSON] [--wissen]");
+                println!(
+                    "Aufruf: arena [--partien N] [--seed S] [--spieler a,b,c] [--regeln JSON] [--jobs N] [--zeitlimit SEK] [--json] [--wissen] [--params-dump]"
+                );
                 println!("Typen: baumeister, haendler, ritter, test, auto; Stärke je Platz mit typ/stufe (leicht, mittel, stark).");
+                println!("Parameter je Platz mit typ@datei.json (z. B. ritter@champion.json); --params-dump gibt die Standardwerte aus.");
                 println!("Ein Typ darf mehrfach vorkommen. --wissen prüft das öffentliche Kartenwissen gegen die echten Hände.");
+                println!("--json gibt eine maschinenlesbare Zusammenfassung mit 95-%-Bereich aus.");
+                println!("--zeitlimit bricht zähe Partien nach SEK Sekunden ab (0 = ohne Grenze; gut fürs Tuning).");
                 return;
             }
             other => {
@@ -429,17 +503,22 @@ fn main() {
         }
         i += if args[i].starts_with("--") { 2 } else { 1 };
     }
-    let basis: Vec<String> = spieler.split(',').map(|s| s.trim().to_string()).collect();
+    let basis: Vec<Typ> = spieler.split(',').map(|s| typ(s.trim())).collect();
     if basis.len() < 2 || basis.len() > 6 {
         eprintln!("--spieler: 2 bis 6 Typen angeben");
         std::process::exit(2);
     }
 
     let mut wertung: IndexMap<String, Wertung> = IndexMap::new();
-    for k in &basis {
-        wertung.entry(k.clone()).or_default();
+    for t in &basis {
+        wertung.entry(t.label.clone()).or_default();
     }
-    let jobs = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1).min(partien.max(1) as usize);
+    let jobs = if jobs_max > 0 {
+        jobs_max
+    } else {
+        std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1)
+    }
+    .min(partien.max(1) as usize);
     let naechste = Arc::new(Mutex::new(0u32));
     let laeufe: Vec<_> = (0..jobs)
         .map(|_| {
@@ -457,7 +536,12 @@ fn main() {
                     };
                     let mut kinds = basis.clone();
                     kinds.rotate_left(n as usize % basis.len());
-                    out.push((n, kinds.clone(), partie(&kinds, seed.wrapping_add(n), &regeln, messen)));
+                    let labels: Vec<String> = kinds.iter().map(|t| t.label.clone()).collect();
+                    out.push((
+                        n,
+                        labels,
+                        partie(&kinds, seed.wrapping_add(n), &regeln, messen, zeitlimit * 1000),
+                    ));
                 }
                 out
             })
@@ -467,18 +551,21 @@ fn main() {
     alle.sort_by_key(|x| x.0);
 
     let (mut fehler, mut ohne, mut zuege) = (0u32, 0u32, 0u64);
+    let (mut langsamste, mut aktionen_max) = (0u64, 0u32);
     let mut fertig = 0u32;
     let mut wissen_gesamt = WissenWert::default();
-    for (n, kinds, r) in alle {
+    for (n, labels, r) in alle {
         match r {
             Ok(e) => {
                 fertig += 1;
                 zuege += e.zuege;
+                langsamste = langsamste.max(e.dauer_ms);
+                aktionen_max = aktionen_max.max(e.aktionen);
                 wissen_gesamt.add(&e.wissen);
                 if e.sieger.is_none() {
                     ohne += 1;
                 }
-                for (pid, k) in kinds.iter().enumerate() {
+                for (pid, k) in labels.iter().enumerate() {
                     let w = wertung.get_mut(k).unwrap();
                     w.partien += 1;
                     w.punkte += e.punkte[pid].max(0) as u64;
@@ -498,17 +585,61 @@ fn main() {
         }
     }
 
+    if json {
+        let typen: Vec<Value> = wertung
+            .iter()
+            .map(|(k, w)| {
+                let (lo, hi) = wilson(w.siege, w.partien);
+                serde_json::json!({
+                    "typ": k,
+                    "partien": w.partien,
+                    "siege": w.siege,
+                    "quote": if w.partien > 0 { w.siege as f64 / w.partien as f64 } else { 0.0 },
+                    "quote_ci95": [lo, hi],
+                    "punkte": if w.partien > 0 { w.punkte as f64 / w.partien as f64 } else { 0.0 },
+                    "handel_spieler": if w.partien > 0 { w.handel_spieler as f64 / w.partien as f64 } else { 0.0 },
+                    "handel_bank": if w.partien > 0 { w.handel_bank as f64 / w.partien as f64 } else { 0.0 },
+                })
+            })
+            .collect();
+        println!(
+            "{}",
+            serde_json::json!({
+                "partien": fertig,
+                "abgebrochen": fehler,
+                "ohne_sieger": ohne,
+                "zuege": if fertig > 0 { zuege as f64 / fertig as f64 } else { 0.0 },
+                "langsamste_partie_ms": langsamste,
+                "aktionen_max": aktionen_max,
+                "typen": typen,
+            })
+        );
+        return;
+    }
     println!("Partien: {fertig} beendet, {fehler} abgebrochen, {ohne} ohne Sieger");
     if fertig > 0 {
         println!("Züge je Partie: {:.1}", zuege as f64 / fertig as f64);
+        println!(
+            "Längste Partie: {:.1} s, {} Aktionen",
+            langsamste as f64 / 1000.0,
+            aktionen_max
+        );
     }
-    println!("{:<12} {:>8} {:>7} {:>8} {:>10} {:>10} {:>10}", "Typ", "Plätze", "Siege", "Quote", "Ø Punkte", "Handel S", "Handel B");
+    println!(
+        "{:<16} {:>8} {:>7} {:>8} {:>9} {:>10} {:>10} {:>10}",
+        "Typ", "Plätze", "Siege", "Quote", "± 95 %", "Ø Punkte", "Handel S", "Handel B"
+    );
     for (k, w) in &wertung {
         let q = if w.partien > 0 { 100.0 * w.siege as f64 / w.partien as f64 } else { 0.0 };
         let p = if w.partien > 0 { w.punkte as f64 / w.partien as f64 } else { 0.0 };
         let hs = if w.partien > 0 { w.handel_spieler as f64 / w.partien as f64 } else { 0.0 };
         let hb = if w.partien > 0 { w.handel_bank as f64 / w.partien as f64 } else { 0.0 };
-        println!("{:<12} {:>8} {:>7} {:>7.1}% {:>10.2} {:>10.2} {:>10.2}", k, w.partien, w.siege, q, p, hs, hb);
+        let (lo, hi) = wilson(w.siege, w.partien);
+        let half = 50.0 * (hi - lo);
+        println!(
+            "{:<16} {:>8} {:>7} {:>7.1}% {:>9.1} {:>10.2} {:>10.2} {:>10.2}",
+            k, w.partien, w.siege, q, half, p, hs, hb
+        );
     }
     if messen {
         wissen_gesamt.ausgeben();

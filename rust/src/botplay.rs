@@ -1,9 +1,10 @@
 // Bot-Spieler mit Strategie – Portierung von server/botplay.js.
 // Drei Persönlichkeiten (Baumeister, Händler, Ritter) auf einer gemeinsamen Bewertungslogik.
 // Bots nutzen nur öffentliche Informationen (Sicht), nie fremde Handkarten.
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use indexmap::{IndexMap, IndexSet};
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::game::{cost_map, Game, GameError};
@@ -31,22 +32,102 @@ struct Persona {
     dev_buy: f64,
 }
 
-/// Die drei Grundstile; ein Bot mischt sie je Partie zufällig.
-const STILE: [&str; 3] = ["baumeister", "haendler", "ritter"];
-const PREF: [f64; 4] = [1.15, 1.05, 0.95, 0.85];
+/// Eine Grundstil-Vorlage, wie sie in der Arena als Parameterdatei steht.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct PersonaParams {
+    pub res_w: [f64; 5],
+    pub var_w: f64,
+    pub port_w: f64,
+    pub exp_w: f64,
+    /// Ziele in Vorliebe-Reihenfolge: settlement, city, dev, road.
+    pub goals: [String; 4],
+    pub edge_min: f64,
+    pub road_lust: bool,
+    pub offers: u32,
+    pub knight: String,
+    pub trust: bool,
+    pub dev_val: f64,
+    /// Vorliebe je Ziel in der Reihenfolge von `goals`.
+    pub goal_pref: [f64; 4],
+    pub dev_buy: f64,
+}
+
+/// Stellschrauben der Strategie. Die Standardwerte sind die getunten Werte aus
+/// `bot-params.json`; die Arena kann je Platz eine eigene Datei laden (`typ@datei.json`).
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct BotParams {
+    /// Grundstile in der Reihenfolge Baumeister, Händler, Ritter (siehe `bot-params.json`).
+    pub personas: [PersonaParams; 3],
+    /// Fester Stil für Arena-Kandidaten; None = je Partie würfeln (Standard-Bot).
+    pub style: Option<[f64; 3]>,
+    pub setup_zufall: f64,
+    pub lage_zufall: f64,
+    pub nutzen_neben: f64,
+    pub goal_wait: f64,
+    pub trade_gain: f64,
+    pub trade_loss: f64,
+    pub trade_net: f64,
+    pub trade_harm: f64,
+    pub trade_behind: f64,
+    pub offer_net: f64,
+    pub offer_gain: f64,
+    pub offer_loss: f64,
+    pub robber_own: f64,
+    pub robber_lead: f64,
+    pub robber_cards: f64,
+    pub road_chase: f64,
+    pub road_val: f64,
+    pub road_factor: f64,
+    pub vscore_fresh: f64,
+    pub vscore_fresh_below: f64,
+    pub vscore_gold: f64,
+    pub harbor_any: f64,
+    pub harbor_same: f64,
+    pub exp_factor: f64,
+    pub city_base: f64,
+    pub settlement_base: f64,
+}
+
+impl Default for BotParams {
+    fn default() -> Self {
+        // Getunte Werte aus `bot-params.json`; sie werden beim Bauen eingebettet, damit der
+        // Server keine Datei zur Laufzeit braucht. `style` steuert nur die Arena:
+        // der Server würfelt den Spielstil je Partie.
+        let mut p: BotParams = serde_json::from_str(include_str!("bot-params.json"))
+            .expect("bot-params.json ist ungültig");
+        p.style = None;
+        p
+    }
+}
+
+/// Zielname aus einer Parameterdatei auf den bekannten Bezeichner abbilden.
+fn goal_static(s: &str) -> &'static str {
+    match s {
+        "city" => "city",
+        "dev" => "dev",
+        "road" => "road",
+        _ => "settlement",
+    }
+}
 
 /// Stil aus einer Mischung der Grundstile: Zahlen werden überblendet, Ja/Nein-Eigenschaften
 /// entscheidet die Mehrheit, die Zielvorlieben werden gemischt und danach sortiert.
-fn persona_mix(w: &[f64; 3]) -> Persona {
-    let ps: Vec<Persona> = STILE.iter().map(|k| persona(k)).collect();
-    let b = |f: &dyn Fn(&Persona) -> f64| -> f64 { (0..3).map(|i| w[i] * f(&ps[i])).sum() };
+fn persona_mix(w: &[f64; 3], params: &BotParams) -> Persona {
+    let ps = &params.personas;
+    let b = |f: &dyn Fn(&PersonaParams) -> f64| -> f64 { (0..3).map(|i| w[i] * f(&ps[i])).sum() };
     let mut res_w = [0.0; 5];
     for (j, x) in res_w.iter_mut().enumerate() {
         *x = b(&|p| p.res_w[j]);
     }
     let mut goals: Vec<(&'static str, f64)> = ["settlement", "city", "dev", "road"]
         .iter()
-        .map(|g| (*g, b(&|p| PREF[p.goals.iter().position(|x| x == g).unwrap_or(3)])))
+        .map(|g| {
+            let pref = b(&|p| {
+                let idx = p.goals.iter().position(|x| x.as_str() == *g).unwrap_or(3);
+                p.goal_pref[idx]
+            });
+            (goal_static(g), pref)
+        })
         .collect();
     goals.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
     Persona {
@@ -66,10 +147,6 @@ fn persona_mix(w: &[f64; 3]) -> Persona {
     }
 }
 
-/// Zufallsanteil am Stil: im Aufbau (noch keine Erträge) und danach, wenn die Lage entscheidet.
-const SETUP_ZUFALL: f64 = 0.5;
-const LAGE_ZUFALL: f64 = 0.3;
-
 /// Zufällige Mischung (gleichverteilt auf dem Simplex).
 fn draw_style(rnd: &Arc<Mutex<Rng>>) -> [f64; 3] {
     let mut e = [0.0; 3];
@@ -78,56 +155,6 @@ fn draw_style(rnd: &Arc<Mutex<Rng>>) -> [f64; 3] {
     }
     let s: f64 = e.iter().sum();
     [e[0] / s, e[1] / s, e[2] / s]
-}
-
-fn persona(kind: &str) -> Persona {
-    match kind {
-        "haendler" => Persona {
-            res_w: [1.0, 1.0, 1.0, 1.0, 1.0],
-            var_w: 2.2,
-            port_w: 2.4,
-            exp_w: 0.3,
-            goals: ["city", "settlement", "dev", "road"],
-            edge_min: 2.6,
-            road_lust: false,
-            offers: 2,
-            knight: "bedarf",
-            trust: true,
-            dev_val: 0.5,
-            goal_pref: PREF,
-            dev_buy: 3.5,
-        },
-        "ritter" => Persona {
-            res_w: [0.9, 0.9, 1.15, 1.2, 1.2],
-            var_w: 1.0,
-            port_w: 0.6,
-            exp_w: 0.3,
-            goals: ["settlement", "city", "dev", "road"],
-            edge_min: 2.6,
-            road_lust: false,
-            offers: 1,
-            knight: "immer",
-            trust: false,
-            dev_val: 1.1,
-            goal_pref: PREF,
-            dev_buy: 6.5,
-        },
-        _ => Persona {
-            res_w: [1.1, 1.1, 0.95, 1.05, 1.0],
-            var_w: 1.4,
-            port_w: 0.5,
-            exp_w: 0.7,
-            goals: ["settlement", "city", "road", "dev"],
-            edge_min: 2.0,
-            road_lust: true,
-            offers: 1,
-            knight: "bedarf",
-            trust: false,
-            dev_val: 0.5,
-            goal_pref: PREF,
-            dev_buy: 3.5,
-        },
-    }
 }
 
 fn pips(n: Option<u32>) -> f64 {
@@ -193,12 +220,30 @@ fn act(game: &mut Game, pid: usize, bm: &BotMemory, a: Value) -> Result<bool, Ga
     Ok(true)
 }
 
+/// Standardparameter einmal aufbauen; der Bot-Takt ruft `bot_play` sonst vielfach je Sekunde.
+fn default_params() -> &'static BotParams {
+    static DEFAULTS: OnceLock<BotParams> = OnceLock::new();
+    DEFAULTS.get_or_init(BotParams::default)
+}
+
 pub fn bot_play(
     game: &mut Game,
     pid: usize,
     as_kind: Option<&str>,
     rnd: &Arc<Mutex<Rng>>,
     now: i64,
+) -> Result<bool, GameError> {
+    bot_play_with(game, pid, as_kind, rnd, now, default_params())
+}
+
+/// Wie `bot_play`, aber mit eigenen Strategieparametern (Arena-Tuning, Champion-Gegner).
+pub fn bot_play_with(
+    game: &mut Game,
+    pid: usize,
+    as_kind: Option<&str>,
+    rnd: &Arc<Mutex<Rng>>,
+    now: i64,
+    params: &BotParams,
 ) -> Result<bool, GameError> {
     let (kind, left) = {
         let pl = match game.S.players.get(pid) {
@@ -214,6 +259,28 @@ pub fn bot_play(
     if game.S.phase != "setup" && game.S.phase != "main" {
         return Ok(false);
     }
+    // Der Stil wird beim ersten Aufruf gewürfelt (der Test erwartet das unabhängig vom Zug);
+    // ein Arena-Kandidat bringt seinen Stil fest mit.
+    let style = match params.style {
+        Some(s) => s,
+        None => match game.pl(pid).bot_style {
+            Some(s) => s,
+            None => {
+                let s = draw_style(rnd);
+                game.pl_mut(pid).bot_style = Some(s);
+                s
+            }
+        },
+    };
+    // Pflichtprüfung früh: In fremden Zügen ohne offenes Angebot gibt es nichts zu tun.
+    // Das spart Sichtaufbau und Bewertung im Bot-Takt des Servers und in der Arena.
+    let must = game.S.sbp.as_ref().and_then(|s| s.pid).unwrap_or(game.S.turn) == pid
+        || game.S.pend.discard.contains_key(&pid)
+        || game.S.pend.gold.contains_key(&pid)
+        || game.S.trade.is_some();
+    if !must {
+        return Ok(false);
+    }
     // Bot-Stärke: auf leicht/mittel trifft ein Teil der Entscheidungen der einfache Testspieler (bot.rs).
     let noise = match game.pl(pid).bot_level.as_deref().unwrap_or("stark") {
         "leicht" => 0.5,
@@ -223,14 +290,6 @@ pub fn bot_play(
     if noise > 0.0 && r(rnd) < noise {
         return crate::bot::bot_act(game, pid, rnd, false);
     }
-    let style = match game.pl(pid).bot_style {
-        Some(s) => s,
-        None => {
-            let s = draw_style(rnd);
-            game.pl_mut(pid).bot_style = Some(s);
-            s
-        }
-    };
     // Öffentliches Kartenwissen auf die aktuellen Handkartenzahlen bringen und als
     // Momentaufnahme sichern (die eigenen Entscheidungen ändern es innerhalb dieses Aufrufs nicht).
     game.wissen_vorbereiten();
@@ -306,11 +365,21 @@ pub fn bot_play(
     }
     // Spielstil aus der Lage: Im Aufbau neutral mit dem gewürfelten Anteil, danach aus den eigenen
     // Erträgen, Häfen und Ausbaumöglichkeiten. Ein Zufallsanteil je Partie bleibt, damit zwei Bots
-    // in gleicher Lage nicht gleich spielen. Reihenfolge wie STILE: Baumeister, Händler, Ritter.
+    // in gleicher Lage nicht gleich spielen. Reihenfolge wie `personas`: Baumeister, Händler, Ritter.
     let pr = |r: &str| prod.get(r).copied().unwrap_or(0.0);
-    let p = if game.S.phase == "setup" || mine_v.is_empty() {
-        let a = SETUP_ZUFALL;
-        persona_mix(&[(1.0 - a) / 3.0 + a * style[0], (1.0 - a) / 3.0 + a * style[1], (1.0 - a) / 3.0 + a * style[2]])
+    let p = if let Some(s) = params.style {
+        // Arena-Kandidat: fester Stil, keine Lage- oder Zufallsmischung.
+        persona_mix(&s, params)
+    } else if game.S.phase == "setup" || mine_v.is_empty() {
+        let a = params.setup_zufall;
+        persona_mix(
+            &[
+                (1.0 - a) / 3.0 + a * style[0],
+                (1.0 - a) / 3.0 + a * style[1],
+                (1.0 - a) / 3.0 + a * style[2],
+            ],
+            params,
+        )
     } else {
         let left = game.left(pid);
         let legal_v = obj(&v, "legal");
@@ -338,12 +407,15 @@ pub fn bot_play(
         let handel = port + 0.5 * (top - mean);
         let situ = [bau.max(0.5), handel.max(0.5), ritter.max(0.5)];
         let sum: f64 = situ.iter().sum();
-        let a = LAGE_ZUFALL;
-        persona_mix(&[
-            (1.0 - a) * situ[0] / sum + a * style[0],
-            (1.0 - a) * situ[1] / sum + a * style[1],
-            (1.0 - a) * situ[2] / sum + a * style[2],
-        ])
+        let a = params.lage_zufall;
+        persona_mix(
+            &[
+                (1.0 - a) * situ[0] / sum + a * style[0],
+                (1.0 - a) * situ[1] / sum + a * style[1],
+                (1.0 - a) * situ[2] / sum + a * style[2],
+            ],
+            params,
+        )
     };
     let hand = v.get("me").and_then(|m| m.get("hand")).cloned().unwrap_or_else(|| Value::Object(Default::default()));
     let stock = |r: &str| -> f64 {
@@ -374,12 +446,18 @@ pub fn bot_play(
             if let Some(rr) = terrain_res(&hx.t) {
                 let pp = pips(hx.n);
                 let idx = RES.iter().position(|r| *r == rr).unwrap();
-                let sc = pp * p.res_w[idx] * if prod.get(rr).copied().unwrap_or(0.0) < 3.0 { 1.25 } else { 1.0 };
+                let sc = pp
+                    * p.res_w[idx]
+                    * if prod.get(rr).copied().unwrap_or(0.0) < params.vscore_fresh_below {
+                        params.vscore_fresh
+                    } else {
+                        1.0
+                    };
                 val += sc;
                 res.insert(rr.to_string());
                 *mypips.get_mut(rr).unwrap() += pp;
             } else if hx.t == "gold" {
-                val += pips(hx.n) * 1.1;
+                val += pips(hx.n) * params.vscore_gold;
                 res.insert("gold".to_string());
             }
         }
@@ -390,9 +468,14 @@ pub fn bot_play(
         val += p.var_w * fresh;
         if let Some(hk) = harbor_at.get(x) {
             val += p.port_w
-                * if hk == "any" { 1.5 } else { 0.3 * mypips.get(hk).copied().unwrap_or(0.0) };
+                * if hk == "any" {
+                    params.harbor_any
+                } else {
+                    params.harbor_same * mypips.get(hk).copied().unwrap_or(0.0)
+                };
         }
         val += p.exp_w
+            * params.exp_factor
             * geom::vert_neighbors(x)
                 .iter()
                 .filter(|n| !game.S.verts.contains_key(*n) && game.vert_touches_land(n))
@@ -477,23 +560,13 @@ pub fn bot_play(
                 _ => continue,
             };
             let pref = p.goal_pref[i];
-            let sc = value * pref / (eta(&cost_map(g)) + 2.0);
+            let sc = value * pref / (eta(&cost_map(g)) + params.goal_wait);
             if best.map(|b| sc > b.1).unwrap_or(true) {
                 best = Some((*g, sc));
             }
         }
         best.map(|(g, _)| (g, cost_map(g)))
     };
-    // Nur rechnen, wenn der Bot etwas entscheiden muss (spart die Bewertung in fremden Zügen).
-    let me_key = pid.to_string();
-    let pend = obj(&v, "pending");
-    let must = game.S.sbp.as_ref().and_then(|s| s.pid).unwrap_or(game.S.turn) == pid
-        || pend.get("discard").and_then(|d| d.get(&me_key)).is_some()
-        || pend.get("gold").and_then(|d| d.get(&me_key)).is_some()
-        || opt_obj(&v, "trade").is_some();
-    if !must {
-        return Ok(false);
-    }
     let goal = pick_goal(game);
     let keep_need = |goal: &Option<(&'static str, IndexMap<String, u32>)>| -> IndexMap<String, u32> {
         goal.as_ref().map(|(_, c)| c.clone()).unwrap_or_default()
@@ -515,9 +588,9 @@ pub fn bot_play(
     let spots_all = sarr(&legal, "settlement");
     if left_fig.settlement > 0 && !spots_all.is_empty() {
         let bv = spots_all.iter().map(|x| vscore(game, x)).fold(0.0, f64::max);
-        let val = 9.0 + 0.05 * bv;
+        let val = params.settlement_base + 0.05 * bv;
         let cost = cost_map("settlement");
-        projekte.push((val * pref_of("settlement") / (eta(&cost) + 2.0), cost));
+        projekte.push((val * pref_of("settlement") / (eta(&cost) + params.goal_wait), cost));
     }
     if left_fig.city > 0 && !sarr(&legal, "city").is_empty() {
         let pp = sarr(&legal, "city")
@@ -531,25 +604,25 @@ pub fn bot_play(
                     .sum::<f64>()
             })
             .fold(0.0, f64::max);
-        let val = 10.0 + 0.04 * pp;
+        let val = params.city_base + 0.04 * pp;
         let cost = cost_map("city");
-        projekte.push((val * pref_of("city") / (eta(&cost) + 2.0), cost));
+        projekte.push((val * pref_of("city") / (eta(&cost) + params.goal_wait), cost));
     }
     if v.get("bank").and_then(|b| b.get("dev")).and_then(|x| x.as_f64()).unwrap_or(0.0) > 0.0 {
         let cost = cost_map("dev");
-        projekte.push((p.dev_buy * pref_of("dev") / (eta(&cost) + 2.0), cost));
+        projekte.push((p.dev_buy * pref_of("dev") / (eta(&cost) + params.goal_wait), cost));
     }
     if left_fig.road > 0 && !sarr(&legal, "road").is_empty() {
         let be = sarr(&legal, "road").iter().map(|e| edge_value(game, e)).fold(0.0, f64::max);
-        let val = 2.0 + 0.3 * be;
+        let val = params.road_val + params.road_factor * be;
         let cost = cost_map("road");
-        projekte.push((val * pref_of("road") / (eta(&cost) + 2.0), cost));
+        projekte.push((val * pref_of("road") / (eta(&cost) + params.goal_wait), cost));
     }
     if left_fig.ship > 0 && !sarr(&legal, "ship").is_empty() {
         let be = sarr(&legal, "ship").iter().map(|e| edge_value(game, e)).fold(0.0, f64::max);
         let val = 1.6 + 0.24 * be;
         let cost = cost_map("ship");
-        projekte.push((val * pref_of("ship") / (eta(&cost) + 2.0), cost));
+        projekte.push((val * pref_of("ship") / (eta(&cost) + params.goal_wait), cost));
     }
     let hand_f: IndexMap<String, f64> = RES.iter().map(|r| (r.to_string(), hget(&hand, r))).collect();
     let nutzen = |cards: &IndexMap<String, f64>| -> f64 {
@@ -568,7 +641,7 @@ pub fn bot_play(
             })
             .collect();
         vals.sort_by(|a, b| b.partial_cmp(a).unwrap_or(std::cmp::Ordering::Equal));
-        vals.first().copied().unwrap_or(0.0) + 0.15 * vals.iter().skip(1).sum::<f64>()
+        vals.first().copied().unwrap_or(0.0) + params.nutzen_neben * vals.iter().skip(1).sum::<f64>()
     };
     let nutzen_jetzt = nutzen(&hand_f);
     let nutzen_mit = |plus: &IndexMap<String, u32>, minus: &IndexMap<String, u32>| -> f64 {
@@ -711,11 +784,15 @@ pub fn bot_play(
                 let hilft_ihm = RES
                     .iter()
                     .any(|r| hget(want, r) > 0.0 && braucht(from, r) >= 0.6);
-                let schadet = net < -0.08;
+                let schadet = net < params.trade_harm;
                 if gefahr {
-                    ok = !hilft_ihm && gewinn > 0.12 && ohne > -0.12 && net >= 0.10 && mein_vp >= win - 3.0;
+                    ok = !hilft_ihm
+                        && gewinn > params.trade_gain
+                        && ohne > params.trade_loss
+                        && net >= params.trade_net
+                        && mein_vp >= win - 3.0;
                 } else if !schadet {
-                    let hilft_mir = gewinn > 0.12 && ohne > -0.12 && net > 0.10;
+                    let hilft_mir = gewinn > params.trade_gain && ohne > params.trade_loss && net > params.trade_net;
                     let rueckstand = pvp <= win - 4.0;
                     ok = hilft_mir
                         || (rueckstand && ohne > -0.05 && gewinn >= -0.05)
@@ -896,15 +973,15 @@ pub fn bot_play(
                 let x = game.S.hexes.get(h).map(|z| pips(z.n)).unwrap_or(0.0)
                     * if city { 2.0 } else { 1.0 };
                 s += if bp == pid {
-                    -x * 2.5
+                    -x * params.robber_own
                 } else {
-                    x * lead(bp).powf(1.4)
+                    x * lead(bp).powf(params.robber_lead)
                         * (1.0
                             + v.get("players")
                                 .and_then(|a| a.get(bp))
                                 .map(|q| num(q, "resCount"))
                                 .unwrap_or(0.0)
-                                / 20.0)
+                                * params.robber_cards)
                 };
             }
             s
@@ -1091,14 +1168,14 @@ pub fn bot_play(
                 pp
             })
             .unwrap();
-            opts.push(("build_city".into(), serde_json::json!({"v": x}), 10.0));
+            opts.push(("build_city".into(), serde_json::json!({"v": x}), params.city_base));
         }
     }
     if afford.get("settlement").and_then(|x| x.as_bool()) == Some(true) {
         let spots = sarr(&legal, "settlement");
         if !spots.is_empty() {
             if let Some(x) = best_of(&spots, |x| vscore(game, x)) {
-                let u = 9.0 + vscore(game, &x) * 0.05;
+                let u = params.settlement_base + vscore(game, &x) * 0.05;
                 opts.push(("build_settlement".into(), serde_json::json!({"v": x}), u));
             }
         }
@@ -1166,7 +1243,11 @@ pub fn bot_play(
     if let Some(be) = best_edge.clone() {
         let goalk = goal.as_ref().map(|(k, _)| *k);
         if chase || be.3 >= p.edge_min || (!spots && be.3 > 0.2 && goalk == Some("road")) || crowded {
-            opts.push((be.0.clone(), serde_json::json!({"e": be.1}), 2.0 + be.3 * 0.3 + if chase { 4.0 } else { 0.0 }));
+            opts.push((
+                be.0.clone(),
+                serde_json::json!({"e": be.1}),
+                params.road_val + be.3 * params.road_factor + if chase { params.road_chase } else { 0.0 },
+            ));
         }
     }
     if !opts.is_empty() {
@@ -1292,14 +1373,14 @@ pub fn bot_play(
                         score -= 10.0;
                     }
                     if rueckstand {
-                        score += 0.35;
+                        score += params.trade_behind;
                     }
                     // Rückständigen hilft der Bot auch mit einem neutralen Geschäft; allen
                     // anderen bietet er nur, was ihm selbst nützt und nicht schadet.
                     let passt = if rueckstand {
                         score > 0.0 && ohne > -0.03 && net > -0.02
                     } else {
-                        score > 0.10 && ohne > -0.12 && gewinn > 0.05
+                        score > params.trade_net && ohne > params.trade_loss && gewinn > 0.05
                     };
                     if passt && best.as_ref().map(|b| score > b.0).unwrap_or(true) {
                         best = Some((score, q));
@@ -1372,10 +1453,10 @@ pub fn bot_play(
                             let mut minus = IndexMap::new();
                             minus.insert((*g).to_string(), ng);
                             let net = nutzen_mit(&plus, &minus) - nutzen_jetzt;
-                            if net <= 0.25 {
+                            if net <= params.offer_net {
                                 continue;
                             }
-                            if gewinn_mit(&plus) <= 0.12 || ohne_wert(&minus) < -0.12 {
+                            if gewinn_mit(&plus) <= params.offer_gain || ohne_wert(&minus) < params.offer_loss {
                                 continue;
                             }
                             let sc = net + 0.06 * (nw as f64 - ng as f64).max(0.0);
