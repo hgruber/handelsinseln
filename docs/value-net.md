@@ -200,8 +200,23 @@ Vier Gewichte in `bot-params.json` (Standard 0 = aus):
 - `deny_res_w`: Siedlung, die einem Gegner eine fehlende Ressource wegnimmt.
 
 Alle Angaben sind öffentlich; verdeckte Nebelfelder werden nur über die Restverteilung im
-Beutel geschätzt, nie über ihre tatsächliche Lage. Der erste A/B (Nebel/Inseln/Klassisch, je
-5.000 Partien) läuft; Ergebnisse folgen.
+Beutel geschätzt, nie über ihre tatsächliche Lage.
+
+### Erster A/B (5.000 Partien je Arm)
+
+Startwerte `island_w = 2`, `discover_w = 1`, `block_route_w = 1`, `deny_res_w = 0,5`,
+gleiche Seeds, erster Platz Strategie gegen Standard-Bot:
+
+| Variante | Strategie | Kontrolle | Differenz | McNemar |
+|---|---:|---:|---:|---:|
+| Nebel | 25,74 % | 25,14 % | +0,60 Pp | p = 0,37 |
+| Inseln | **29,14 %** | 24,94 % | **+4,20 Pp** | p < 0,00001 |
+| Klassisch | **26,16 %** | 24,48 % | **+1,68 Pp** | p = 0,0078 |
+
+Die Inselpunkte und die Verdrängung wirken in Inseln besonders stark; klassisch profitiert
+vermutlich von Routen-/Ressourcenverdrängung und den Inselboni auf dem dortigen Brett. Nebel
+zeigt einen positiven, aber noch nicht signifikanten Trend. Die Gewichte sind Startwerte und
+werden als Nächstes isoliert und getunt.
 
 Grenzen des ersten Schritts:
 
