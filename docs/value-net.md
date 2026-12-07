@@ -168,6 +168,21 @@ Partien bestätigt sich das **nicht**: 25,61 % gegen Probe 24,84 % (+0,77 Pp, ge
 **Acht Welten bringen also nichts** und kosten doppelt so viel Rechenzeit; vier Welten bleiben
 der Standard.
 
+### Phase E (eigene Modelle für 3 Spieler und Nebel)
+
+Für beide Varianten wurden eigene Trainingsdaten (5.000 Partien) und Modelle erzeugt. Die
+Prüf-AUC liegt bei 0,795 (3 Spieler) bzw. 0,754 (Nebel). Jeweils 5.000 Partien mit derselben
+Seed-Reihe:
+
+| Variante | PIMC | Probe | Kontrolle | PIMC gegen Probe | PIMC gegen Kontrolle |
+|---|---:|---:|---:|---:|---:|
+| 3 Spieler | 33,42 % | 33,58 % | 33,56 % | −0,16 Pp (p = 0,81) | −0,14 Pp (p = 0,84) |
+| Nebel | 25,45 % | 25,15 % | 25,55 % | +0,30 Pp (p = 0,64) | −0,10 Pp (p = 0,89) |
+
+Die eigenen Modelle **beheben die Miscalibrierung** des 4er-Modells (vorher rund −2 Pp), aber
+PIMC bringt in beiden Varianten **keinen Vorteil**. Der bestätigte Nutzen bleibt auf das
+klassische 4-Spieler-Spiel beschränkt.
+
 Grenzen des ersten Schritts:
 
 - Nur die **Wahl des Bauplatzes** wird verglichen; ob überhaupt gebaut, gehandelt oder eine
@@ -177,8 +192,8 @@ Grenzen des ersten Schritts:
 - Der Aufbau (`place_settlement`/`place_road`) bleibt unverändert; verglichen werden nur die
   Bauaktionen der Hauptphase.
 - Das Netz kennt nur Zustände zu Zugbeginn; Rollouts werden deshalb genau dort ausgewertet.
-- Die Daten stammen aus der klassischen Variante mit vier Spielern; für Nebel/Inseln und andere
-  Spielerzahlen braucht es zusätzliche Partien (die 1.000er-Sanity zeigt dort rund −2 Punkte).
+- Eigene Modelle für 3 Spieler und Nebel beheben die Miscalibrierung (Phase E), aber PIMC
+  bringt dort keinen Vorteil; der normale Bot bleibt gleichwertig.
 - Für den Live-Server müsste der Wert-Bot noch eingebettet werden; die Inferenz ist mit dem
   JSON bereits lauffähig. Acht Welten bringen gegenüber vier Welten nichts (20.000 Partien:
   +0,03 Pp, p = 0,87); vier Welten sind der Standard.
