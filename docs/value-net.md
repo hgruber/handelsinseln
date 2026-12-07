@@ -155,16 +155,18 @@ als das alte. Weitere 5.000er-Läufe:
   gegen 34,70 % bzw. 25,58 % gegen 27,48 % — das Modell ist dort miscalibriert; für diese
   Varianten braucht es eigene Trainingsdaten.
 
-Ergebnis: Der sinnvolle Zuschnitt ist **Siedlungen und Städte, vier Kandidaten**. Straßen/Schiffe
-und mehr Kandidaten bringen nichts, ein Retraining mit den finalen Parametern verbessert den
-Kritiker nicht.
+Ergebnis: Der sinnvolle Zuschnitt ist **Siedlungen und Städte, vier Kandidaten, vier Welten**.
+Straßen/Schiffe und mehr Kandidaten bringen nichts, ein Retraining mit den finalen Parametern
+verbessert den Kritiker nicht.
 
-### Phase D (acht Welten, 5.000 Partien)
+### Phase D (acht Welten, 20.000 Partien)
 
-Mit acht statt vier Welten steigt der Wert-Bot im selben 5.000er-Vergleich auf **26,22 %**
-(gegen Probe 25,10 %: +1,12 Pp, gepaartes 95-%-Intervall +0,05 bis +2,19, McNemar p = 0,044).
-Gegen vier Welten sind es +0,38 Pp (p = 0,22), also richtungsweisend, aber nicht signifikant.
-Acht Welten kosten etwa doppelt so viel Rechenzeit; eine 20.000er-Bestätigung steht noch aus.
+Der 5.000er-Lauf mit acht Welten lag bei 26,22 % und wirkte vielversprechend; über 20.000
+Partien bestätigt sich das **nicht**: 25,61 % gegen Probe 24,84 % (+0,77 Pp, gepaartes
+95-%-Intervall +0,24 bis +1,30, McNemar p = 0,0048), aber nur +0,03 Pp gegenüber vier Welten
+(p = 0,87). Gegen den normalen Bot sind es +0,64 Pp (p = 0,021), praktisch wie mit vier Welten.
+**Acht Welten bringen also nichts** und kosten doppelt so viel Rechenzeit; vier Welten bleiben
+der Standard.
 
 Grenzen des ersten Schritts:
 
@@ -178,4 +180,5 @@ Grenzen des ersten Schritts:
 - Die Daten stammen aus der klassischen Variante mit vier Spielern; für Nebel/Inseln und andere
   Spielerzahlen braucht es zusätzliche Partien (die 1.000er-Sanity zeigt dort rund −2 Punkte).
 - Für den Live-Server müsste der Wert-Bot noch eingebettet werden; die Inferenz ist mit dem
-  JSON bereits lauffähig. Acht Welten sind noch nicht über 20.000 Partien bestätigt.
+  JSON bereits lauffähig. Acht Welten bringen gegenüber vier Welten nichts (20.000 Partien:
+  +0,03 Pp, p = 0,87); vier Welten sind der Standard.
