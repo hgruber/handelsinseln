@@ -215,8 +215,22 @@ gleiche Seeds, erster Platz Strategie gegen Standard-Bot:
 
 Die Inselpunkte und die Verdrängung wirken in Inseln besonders stark; klassisch profitiert
 vermutlich von Routen-/Ressourcenverdrängung und den Inselboni auf dem dortigen Brett. Nebel
-zeigt einen positiven, aber noch nicht signifikanten Trend. Die Gewichte sind Startwerte und
-werden als Nächstes isoliert und getunt.
+zeigt einen positiven, aber noch nicht signifikanten Trend.
+
+### Isolierung der Gewichte (je 5.000 Partien)
+
+| Gewicht allein | Inseln | Klassisch | Nebel |
+|---|---:|---:|---:|
+| `island_w = 2` | **+3,04 Pp** | **+0,76 Pp** | +0,04 Pp |
+| `deny_res_w = 0,5` | **+1,30 Pp** | **+0,97 Pp** | **+0,79 Pp** |
+| `discover_w = 1` | 0,00 | 0,00 | 0,00 |
+| `block_route_w = 1` | −0,12 Pp | +0,03 Pp | −0,20 Pp |
+
+In Inseln und Klassisch ist `discover_w` exakt wirkungslos (kein Nebel); in Nebel ist der
+Effekt mit Gewicht 1 nicht messbar, die reine Kanten-Routenblockade ist in dieser Form neutral.
+**Standard sind daher `island_w = 2` und `deny_res_w = 0,5`; `discover_w` und `block_route_w`
+bleiben verfügbar, stehen aber auf 0.** Eine 10.000er-Validierung der neuen Standardwerte
+gegen den alten Standard läuft.
 
 Grenzen des ersten Schritts:
 
