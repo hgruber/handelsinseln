@@ -4,7 +4,8 @@
 //! Straße oder Schiff), werden die Alternativen an anderen Plätzen mit dem Value-Net
 //! verglichen: Für jede Aktion werden mehrere plausible Welten aus dem öffentlichen
 //! Kartenwissen gezogen, die Aktion angewendet und die Partie bis zum nächsten Zugbeginn
-//! des Spielers weitergespielt. Bewertet wird dort mit dem Value-Net.
+//! des Spielers weitergespielt. Bewertet wird dort mit dem Value-Net. Alle Ziele (`win`,
+//! `vp`, `rang`) sind so definiert, dass ein höherer Wert besser ist; der beste Kandidat gewinnt.
 //!
 //! Grenzen: Nur Bauplätze werden verglichen (die Entscheidung „bauen oder nicht“ bleibt beim
 //! Strategie-Bot), Entwicklungskarten der Gegner werden nicht neu gezogen, und das Netz
@@ -234,6 +235,27 @@ fn kandidaten(game: &mut Game, pid: usize, aktion: &Value, max: usize) -> Vec<Va
     out
 }
 
+/// Endwert im Ziel des Netzes. Höher ist immer besser; `rang` liefert wie das Training
+/// `n + 1 - Rang` (Gleichstand = gleicher Rang).
+fn endwert(g: &Game, pid: usize, ziel: &str) -> f64 {
+    if ziel == "win" {
+        return match g.S.winner {
+            Some(w) if w == pid => 1.0,
+            None => 0.5,
+            _ => 0.0,
+        };
+    }
+    let win = g.S.settings.win_points.max(1) as f64;
+    let vp: Vec<f64> = (0..g.S.players.len())
+        .map(|q| g.vp(q) as f64 + g.hidden_vp(q) as f64)
+        .collect();
+    if ziel == "vp" {
+        return vp[pid] / win;
+    }
+    let besser = vp.iter().filter(|v| **v > vp[pid]).count();
+    g.S.players.len() as f64 + 1.0 - (1 + besser) as f64
+}
+
 /// Bis zum nächsten Zugbeginn von `pid` spielen und dort bewerten. Jeder Platz spielt mit
 /// seinen eigenen Parametern.
 fn rolloute(
@@ -277,10 +299,7 @@ fn rolloute(
         }
     }
     if g.S.phase == "ended" {
-        return match g.S.winner {
-            Some(w) => if w == pid { 1.0 } else { 0.0 },
-            None => 0.5,
-        };
+        return endwert(&g, pid, &net.ziel);
     }
     // Ohne Rückkehr zum eigenen Zugbeginn wäre die Bewertung außerhalb der Trainingslage.
     if !zurueck {

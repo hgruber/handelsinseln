@@ -55,13 +55,30 @@ Erster Lauf (Threadripper, CPU):
 Nach Epoche 3 sinkt die Prüf-AUC (Überanpassung); das früheste beste Modell wird behalten.
 Modell und Bericht liegen als `value-net.pt` und `value-net.json` neben dem Training.
 
+### Zielmodi
+
+`--ziel` wählt das Lernziel (Standard `win`):
+
+- `win`: `y_win`, BCEWithLogits, Ausgabe als Sigmoid-Wahrscheinlichkeit, Frühstopp nach Prüf-AUC.
+- `vp`: `y_vp` (End-Siegpunkte geteilt durch `win_points`), MSE, Ausgabe roh, Frühstopp nach
+  Prüf-MAE.
+- `rang`: je Partie Rang aus `y_vp` (1 = bester, Gleichstand gemittelt), Ziel `n + 1 - Rang`,
+  MSE, Frühstopp nach Prüf-Spearman; zusätzlich Rang-Treffer.
+
+Die Sieg-AUC wird bei allen Zielen als Referenz mitgeschrieben. `--merkmale 183` beschränkt
+das Training auf den Grundblock, damit sich ein Vergleichsmodell auf denselben Partien
+trainieren lässt. `--export-json` legt `ziel` ins Modell-JSON; die Prüfzeilen enthalten bei
+`win` eine Wahrscheinlichkeit, bei `vp`/`rang` den Rohwert.
+
 ## Inferenz in Rust
 
 `scripts/value_net.py --export-json value-net-rust.json` schreibt das Modell als JSON (Gewichte,
-Mittelwert/Streuung, Schichten) und einige Prüfzeilen mit der PyTorch-Wahrscheinlichkeit.
+Mittelwert/Streuung, Schichten, `ziel`) und einige Prüfzeilen mit der PyTorch-Ausgabe.
 Der Name unterscheidet sich bewusst vom Bericht `value-net.json`, den `--out value-net` anlegt.
 `rust/src/value_net.rs` rechnet es ohne Laufzeitabhängigkeit nach; dieselben Merkmale baut
-`value_net::features`, das auch der CSV-Export der Arena nutzt. `rust/tests/value_net.rs`
+`value_net::features`, das auch der CSV-Export der Arena nutzt. Bei `ziel = win` gibt `wert`
+eine Wahrscheinlichkeit zurück, bei `vp` und `rang` den Rohwert. Modelle ohne `ziel` gelten
+als `win`. `rust/tests/value_net.rs`
 prüft die Parität über die mitgelieferten Prüfzeilen (`rust/tests/fixtures/value-net.json`).
 Ein echtes Modell prüft derselbe Test mit
 `VALUE_NET_JSON=value-net-rust.json cargo test --test value_net` (Toleranz 1e-5, weil PyTorch
@@ -260,3 +277,56 @@ Grenzen des ersten Schritts:
 - Für den Live-Server müsste der Wert-Bot noch eingebettet werden; die Inferenz ist mit dem
   JSON bereits lauffähig. Acht Welten bringen gegenüber vier Welten nichts (20.000 Partien:
   +0,03 Pp, p = 0,87); vier Welten sind der Standard.
+
+## 239er-Modelle und Zielmodi (Dezember 2026)
+
+Daten und Modelle wurden auf dem verbesserten Bot (Standardgewichte `island_w = 2`,
+`deny_res_w = 0,5`) neu erzeugt: 20.000 Partien klassisch, vier Spieler, Seed 5.000.000,
+239 Merkmale. Das CSV hat 1.976.039 Zeilen und 4,30 GB; vier zähe Partien brachen am
+Zeitlimit ab. Alle vier Modelle nutzen dieselbe Aufteilung (80/20 nach Partie, Seed 7):
+
+| Modell | Merkmale | Ziel | Frühstopp-Metrik | Weitere Kennzahlen (Prüfung) |
+|---|---:|---|---:|---|
+| m183-win | 183 | win | AUC 0,7839 | Brier 0,1497 |
+| m239-win | 239 | win | AUC 0,7899 | Brier 0,1482 |
+| m239-vp | 239 | vp | MAE 0,1263 | Spearman 0,574, Win-AUC 0,7732 |
+| m239-rang | 239 | rang | Spearman 0,572 | Rang-Treffer 0,720, MAE 0,727, Win-AUC 0,7814 |
+
+Die 56 strategischen Merkmale verbessern die Sieg-AUC leicht (0,7839 → 0,7899). `vp` und
+`rang` erreichen eine niedrigere Win-AUC, bewerten die Endlage aber feiner (Spearman rund
+0,57; Rang-Treffer 72 %). Ein Modell ohne `ziel` gilt weiterhin als `win`.
+
+### PIMC-A/B: Screening (5.000 Partien je Arm)
+
+Klassisch, vier Spieler, Seed 3.000.000, `--pimc-bauten siedlung,stadt --welten 4
+--kandidaten 4`, Standardgewichte in allen Armen; Probe = `--kandidaten 0`.
+
+| Arm | Siege | Quote | gegen Probe | McNemar |
+|---|---:|---:|---:|---:|
+| Probe | 1.244 / 4.996 | 24,90 % | — | — |
+| m183-win | 1.255 / 4.996 | 25,12 % | +0,22 Pp (−0,85 bis +1,29) | p = 0,71 |
+| m239-win | 1.264 / 4.996 | 25,30 % | +0,40 Pp (−0,62 bis +1,42) | p = 0,47 |
+| m239-vp | 1.239 / 4.996 | 24,80 % | −0,10 Pp (−1,13 bis +0,93) | p = 0,88 |
+| m239-rang | 1.215 / 4.996 | 24,32 % | −0,58 Pp (−1,57 bis +0,41) | p = 0,27 |
+
+Gegen das 183er-Modell: **239-win +0,18 Pp** (−0,69 bis +1,05, p = 0,72), 239-vp −0,32 Pp
+(p = 0,55), 239-rang −0,80 Pp (p = 0,11). Kein neues Modell erreicht das Erfolgskriterium
+(+0,5 Pp mit CI ohne 0). Auffällig: Das mit den neuen Standardgewichten trainierte
+183er-Modell liegt nur +0,22 Pp vor der Probe; der frühere Effekt von +0,74 Pp überträgt
+sich nicht auf den verbesserten Bot.
+
+### Bestätigung (10.000 Partien je Arm)
+
+Für die beiden besten Arme wurde derselbe Aufbau mit 10.000 Partien wiederholt:
+
+| Arm | Siege | Quote | Differenz | Gepaartes 95-%-CI | McNemar |
+|---|---:|---:|---:|---:|---:|
+| m183-win | 2.534 / 9.996 | 25,35 % | — | — | — |
+| m239-win | 2.578 / 9.996 | **25,79 %** | **+0,44 Pp** | −0,19 bis +1,07 | p = 0,18 |
+
+Der Vorsprung der 239 Merkmale bleibt positiv, liegt aber unter dem Kriterium von rund
+0,5 Prozentpunkten und ist nicht signifikant (543 Partien nur für 239-win, 499 nur für
+183-win; je vier Abbrüche). **Damit ist der 239er/y_vp-Schritt nicht bestätigt.** Die
+glatteren Ziele `vp` und `rang` helfen im PIMC nicht; ein GNN oder Self-Play wird auf
+dieser Grundlage nicht angeschlossen. Die Zielmodi und die 239er-Inferenz bleiben als
+Werkzeug erhalten.

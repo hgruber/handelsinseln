@@ -56,6 +56,34 @@ fn paritaet_mit_exportiertem_modell() {
 }
 
 #[test]
+fn ziel_wird_gelesen_und_ergebnis_passt() {
+    let basis = include_str!("fixtures/value-net.json");
+    // Altes Modell ohne `ziel` ist weiterhin ein Sieg-Modell.
+    assert_eq!(Netz::aus_json(basis).unwrap().ziel, "win");
+
+    // 239er-Modell mit Rang-Ziel: Ausgabe bleibt roh (3.0), kein Sigmoid.
+    let n = 239usize;
+    let mut v: serde_json::Value = serde_json::from_str(basis).unwrap();
+    v["ziel"] = serde_json::json!("rang");
+    v["features"] = serde_json::json!(n);
+    v["mean"] = serde_json::json!(vec![0.0; n]);
+    v["std"] = serde_json::json!(vec![1.0; n]);
+    v["layers"] = serde_json::json!([{ "w": [vec![0.0; n]], "b": [3.0] }]);
+    let rang = Netz::aus_json(&v.to_string()).expect("239er-Modell mit ziel");
+    assert_eq!(rang.ziel, "rang");
+    assert!((rang.wert(&vec![0.0; n]) - 3.0).abs() < 1e-9);
+
+    // Derselbe Rohwert wird bei `win` zur Wahrscheinlichkeit.
+    v["ziel"] = serde_json::json!("win");
+    let win = Netz::aus_json(&v.to_string()).unwrap();
+    let p = win.wert(&vec![0.0; n]);
+    assert!((p - 1.0 / (1.0 + (-3.0f64).exp())).abs() < 1e-9);
+
+    v["ziel"] = serde_json::json!("quatsch");
+    assert!(Netz::aus_json(&v.to_string()).is_err());
+}
+
+#[test]
 fn falsche_merkmalszahl_wird_abgelehnt() {
     let text = include_str!("fixtures/value-net.json");
     let mut v: serde_json::Value = serde_json::from_str(text).unwrap();

@@ -1,5 +1,7 @@
-//! Value-Net: kleines MLP, das aus der Sicht eines Spielers dessen Siegwahrscheinlichkeit
-//! schätzt. Die Gewichte kommen als JSON aus `scripts/value_net.py --export-json`; das
+//! Value-Net: kleines MLP, das aus der Sicht eines Spielers dessen Spielwert schätzt.
+//! Das Ziel steht im Modell (`ziel`): `win` = Siegwahrscheinlichkeit (Sigmoid-Ausgabe),
+//! `vp` = Siegpunkte (roh) oder `rang` = `n + 1 - Rang` (roh, höher ist besser).
+//! Die Gewichte kommen als JSON aus `scripts/value_net.py --export-json`; das
 //! Merkmalsformat ist dasselbe wie beim Arena-Export (`arena --export`).
 use serde::Deserialize;
 use serde_json::Value;
@@ -18,11 +20,18 @@ pub struct Schicht {
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct Netz {
+    /// `win`, `vp` oder `rang`; ältere Modelle ohne Feld sind `win`.
+    #[serde(default = "ziel_standard")]
+    pub ziel: String,
     pub features: usize,
     pub hidden: Vec<usize>,
     pub mean: Vec<f64>,
     pub std: Vec<f64>,
     pub layers: Vec<Schicht>,
+}
+
+fn ziel_standard() -> String {
+    "win".to_string()
 }
 
 impl Netz {
@@ -38,6 +47,9 @@ impl Netz {
     }
 
     fn pruefen(&self) -> Result<(), String> {
+        if !matches!(self.ziel.as_str(), "win" | "vp" | "rang") {
+            return Err(format!("Value-Net: unbekanntes Ziel {}", self.ziel));
+        }
         if self.features == 0
             || self.mean.len() != self.features
             || self.std.len() != self.features
@@ -58,7 +70,8 @@ impl Netz {
         Ok(())
     }
 
-    /// Siegwahrscheinlichkeit für einen Merkmalsvektor (Rohwerte, Standardisierung innen).
+    /// Spielwert für einen Merkmalsvektor (Rohwerte, Standardisierung innen). Bei `win`
+    /// eine Wahrscheinlichkeit, bei `vp`/`rang` der Rohwert; höher ist immer besser.
     pub fn wert(&self, f: &[f64]) -> f64 {
         assert_eq!(
             f.len(),
@@ -89,7 +102,11 @@ impl Netz {
             }
             x = y;
         }
-        1.0 / (1.0 + (-x[0]).exp())
+        if self.ziel == "win" {
+            1.0 / (1.0 + (-x[0]).exp())
+        } else {
+            x[0]
+        }
     }
 }
 
