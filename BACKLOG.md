@@ -2,6 +2,8 @@
 
 Ideen und Vorhaben, die noch nicht umgesetzt sind.
 
+- **Value-Net-Ausbau (239 Merkmale, y_vp/Rang):** Plan, Befehle und TODOs in `docs/value-net-ausbau.md`. Als Nächstes Daten mit dem verbesserten Bot erzeugen, ein 239er-Modell mit `y_vp`/Rang trainieren und im PIMC gegen das bisherige 183er-Modell testen.
+
 - **Raubziel nach Kartenwissen:** Als Schalter `raub_wissen` umgesetzt, im A/B über 10.000 Partien aber neutral (25,1 % gegen 25,0 %). Erst wieder aufgreifen, wenn das Kartenwissen genauer ist (etwa durch Auswerten abgelehnter Angebote) oder wenn Räuberplatzierung und Stehlen gemeinsam bewertet werden – die Platzierung entscheidet mit, wen man bestehlen kann.
 - **Blockiersiedlung:** Als Schalter `deny_w` umgesetzt, im A/B über 30.000 Partien aber neutral (25,1 % gegen 25,0 %). Erst wieder aufgreifen, wenn die Bewertung die Gegnerziele und den Führenden gewichtet, nicht nur deren Erträge.
 - **Aktionen rückgängig machen:** Eine gerade ausgeführte Aktion (Bauen, Räuber setzen, …) zurücknehmen können, vor allem nach einem Fehltipp am Spieltisch bzw. in der Controller-Ansicht. Offen: Welche Aktionen sind umkehrbar (nicht nach Würfeln, Karte ziehen, Handel), wer darf zurücknehmen (nur der Spieler am Zug, am Tisch evtl. mit Zustimmung), wie lange gilt es (bis zum nächsten Zug/Würfelwurf), und Anzeige im Protokoll.
