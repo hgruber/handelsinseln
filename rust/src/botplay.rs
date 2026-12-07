@@ -95,6 +95,18 @@ pub struct BotParams {
     pub settlement_base: f64,
     /// Gewicht, mit dem ein durch die eigene Siedlung blockierter Gegnerplatz zählt.
     pub deny_w: f64,
+    /// Aufwertung für eine Siedlung auf einer neuen Insel (Inselpunkte).
+    #[serde(default)]
+    pub island_w: f64,
+    /// Aufwertung für Straßen/Schiffe, die Nebel aufdecken.
+    #[serde(default)]
+    pub discover_w: f64,
+    /// Aufwertung für Straßen/Schiffe, die einem Gegner eine Routenverlängerung wegnehmen.
+    #[serde(default)]
+    pub block_route_w: f64,
+    /// Aufwertung für Siedlungen, die einem Gegner fehlende Ressourcen wegnehmen.
+    #[serde(default)]
+    pub deny_res_w: f64,
 }
 
 impl Default for BotParams {
@@ -531,12 +543,31 @@ pub fn bot_play_with(
                 .iter()
                 .filter(|n| !game.S.verts.contains_key(*n) && game.vert_touches_land(n))
                 .count() as f64;
+        if params.island_w != 0.0 {
+            val += params.island_w * crate::strategie::island_wert(game, pid, x);
+        }
+        if params.deny_res_w != 0.0 {
+            val += params.deny_res_w * crate::strategie::deny_res_wert(game, pid, x, &prod_all, win);
+        }
         val
     };
     let vscore = |game: &Game, x: &str| -> f64 { vscore_with(game, x, &prod, &has_res, my_gold) };
     let far_ends = |e: &str, from: &str| -> Vec<String> {
         geom::edge_verts(e).into_iter().filter(|x| x != from).collect()
     };
+    // Einmal je Entscheidung: Wie viel Route würde ein Gegner gewinnen, wenn er diese
+    // freie Kante bekäme? Solche Kanten sind als eigene Straße/Schiff besonders wertvoll.
+    let mut deny_cache: IndexMap<String, f64> = IndexMap::new();
+    if params.block_route_w > 0.0 && game.S.phase == "main" {
+        for kind in ["r", "s"] {
+            for e in game.path_spots(pid, kind) {
+                let w = crate::strategie::route_deny_wert(game, pid, &e);
+                if w > 0.0 {
+                    deny_cache.insert(e, w);
+                }
+            }
+        }
+    }
     let edge_value = |game: &Game, e: &str| -> f64 {
         let mut best: f64 = 0.0;
         for x in geom::edge_verts(e) {
@@ -551,7 +582,14 @@ pub fn bot_play_with(
             }
             best = best.max(s);
         }
-        best
+        let mut extra = 0.0;
+        if params.discover_w != 0.0 {
+            extra += params.discover_w * crate::strategie::entdeckung_wert(game, e);
+        }
+        if params.block_route_w != 0.0 {
+            extra += params.block_route_w * deny_cache.get(e).copied().unwrap_or(0.0);
+        }
+        best + extra
     };
 
     // ---------- Pflichten ----------

@@ -128,5 +128,9 @@
   "exp_factor": 1.7481559295026456,
   "city_base": 11.65010533673685,
   "settlement_base": 12.447242936017814,
-  "deny_w": 0.36896661111965623
+  "deny_w": 0.36896661111965623,
+  "island_w": 0.0,
+  "discover_w": 0.0,
+  "block_route_w": 0.0,
+  "deny_res_w": 0.0
 }

@@ -14,7 +14,8 @@ Informationen, die dieser Spieler auch im Spiel hat:
   längste Straße, größte Rittermacht, Räuber, Zugnummer, Spielerzahl,
 - das öffentliche Kartenwissen (`wissen.rs`) über die Hände der Mitspieler.
 
-183 Merkmale je Zeile; die letzten beiden Spalten sind kein Merkmal, sondern der spätere
+183 Grundmerkmale je Zeile; mit dem Strategieblock sind es 239 (183 + 56 strategische
+Merkmale, siehe unten). Die letzten beiden Spalten sind kein Merkmal, sondern der spätere
 Spielausgang (`y_win`, `y_vp`). Erzeugung für den ersten Lauf:
 
 ```bash
@@ -182,6 +183,25 @@ Seed-Reihe:
 Die eigenen Modelle **beheben die Miscalibrierung** des 4er-Modells (vorher rund −2 Pp), aber
 PIMC bringt in beiden Varianten **keinen Vorteil**. Der bestätigte Nutzen bleibt auf das
 klassische 4-Spieler-Spiel beschränkt.
+
+## Strategische Merkmale und Gewichte
+
+Der Arena-Export enthält seit dem Strategieblock **56 zusätzliche Merkmale** (239 insgesamt):
+Inselbonus/`svp`/beanspruchte Inseln, Plätze auf neuen Inseln, Nebelgrenze und erwartete Beute
+aus dem Restbeutel, Routenlücke, Ressourcen-Cluster, Hafenanbindung, fehlende Ressourcen und
+Verdrängungspotenziale. Die 183 Grundmerkmale bleiben unverändert; Modelle mit 183 Merkmalen
+funktionieren weiter, neue Modelle mit 239 nutzen den Block automatisch.
+
+Vier Gewichte in `bot-params.json` (Standard 0 = aus):
+
+- `island_w`: Siedlung auf einer neuen Insel (Inselpunkte und Fläche der neuen Insel).
+- `discover_w`: Straße/Schiff, die/das Nebel aufdeckt (erwartete Erträge aus der Restverteilung).
+- `block_route_w`: Straße/Schiff, die/das einem Gegner eine Routenverlängerung wegnimmt.
+- `deny_res_w`: Siedlung, die einem Gegner eine fehlende Ressource wegnimmt.
+
+Alle Angaben sind öffentlich; verdeckte Nebelfelder werden nur über die Restverteilung im
+Beutel geschätzt, nie über ihre tatsächliche Lage. Der erste A/B (Nebel/Inseln/Klassisch, je
+5.000 Partien) läuft; Ergebnisse folgen.
 
 Grenzen des ersten Schritts:
 

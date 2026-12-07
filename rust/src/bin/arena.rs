@@ -21,7 +21,7 @@ use handelsinseln::botplay::{bot_play_with, BotParams};
 use handelsinseln::game::Game;
 use handelsinseln::pimc::{self, Konfig};
 use handelsinseln::rng::Rng;
-use handelsinseln::value_net::{features, Netz};
+use handelsinseln::value_net::{features_mit_strategie, Netz};
 use handelsinseln::wissen::hand_karten;
 use indexmap::IndexMap;
 use serde_json::Value;
@@ -411,7 +411,7 @@ fn partie(
                 g.wissen_vorbereiten();
                 let vv = g.view(Some(pid));
                 if vv.get("step").and_then(|s| s.as_str()) == Some("roll") {
-                    export_rows.push((pid, g.S.turn_no, features(&g, &vv, pid)));
+                    export_rows.push((pid, g.S.turn_no, features_mit_strategie(&g, &vv, pid)));
                     letzte_export_runde = g.S.turn_no;
                 }
             }

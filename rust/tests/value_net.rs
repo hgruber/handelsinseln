@@ -3,7 +3,8 @@ use std::sync::{Arc, Mutex};
 
 use handelsinseln::game::Game;
 use handelsinseln::rng::Rng;
-use handelsinseln::value_net::{features, Netz};
+use handelsinseln::strategie::ZUSATZ;
+use handelsinseln::value_net::{features, features_mit_strategie, Netz, BASIS};
 
 const COLORS: [&str; 6] = ["rot", "blau", "orange", "weiss", "gruen", "violett"];
 
@@ -18,7 +19,9 @@ fn merkmalszahl_bleibt_183() {
     g.start(0).unwrap();
     g.wissen_vorbereiten();
     let v = g.view(Some(0));
-    assert_eq!(features(&g, &v, 0).len(), 183);
+    assert_eq!(features(&g, &v, 0).len(), BASIS);
+    assert_eq!(BASIS, 183);
+    assert_eq!(features_mit_strategie(&g, &v, 0).len(), BASIS + ZUSATZ);
 }
 
 fn pruefe_paritaet(text: &str, tol: f64) {

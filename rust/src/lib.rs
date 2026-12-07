@@ -25,6 +25,7 @@ pub mod pimc;
 pub mod rng;
 pub mod rules;
 pub mod settings;
+pub mod strategie;
 pub mod table_offer;
 pub mod tls;
 pub mod value_net;

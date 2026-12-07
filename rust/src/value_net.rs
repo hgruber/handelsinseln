@@ -60,6 +60,13 @@ impl Netz {
 
     /// Siegwahrscheinlichkeit für einen Merkmalsvektor (Rohwerte, Standardisierung innen).
     pub fn wert(&self, f: &[f64]) -> f64 {
+        assert_eq!(
+            f.len(),
+            self.features,
+            "Value-Net: {} Merkmale erwartet, {} übergeben",
+            self.features,
+            f.len()
+        );
         let mut x: Vec<f64> = f
             .iter()
             .zip(&self.mean)
@@ -256,4 +263,24 @@ pub fn features(game: &Game, v: &Value, pid: usize) -> Vec<f64> {
         }
     }
     f
+}
+
+
+/// Grundmerkmale ohne Strategieblock (bisheriges Modell).
+pub const BASIS: usize = 183;
+
+/// Merkmale für den CSV-Export und für Modelle mit Strategieblock.
+pub fn features_mit_strategie(game: &Game, v: &Value, pid: usize) -> Vec<f64> {
+    let mut f = features(game, v, pid);
+    f.extend(crate::strategie::zusatz_features(game, v, pid));
+    f
+}
+
+/// Zum Modell passende Merkmale: alte Modelle (183) ohne, neue Modelle mit Strategieblock.
+pub fn merkmale(game: &Game, v: &Value, pid: usize, anzahl: usize) -> Vec<f64> {
+    if anzahl == BASIS {
+        features(game, v, pid)
+    } else {
+        features_mit_strategie(game, v, pid)
+    }
 }

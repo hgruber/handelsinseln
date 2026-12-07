@@ -22,7 +22,7 @@ use crate::game::{Game, GameError};
 use crate::model::Hand;
 use crate::rng::Rng;
 use crate::rules::RES;
-use crate::value_net::{features, Netz};
+use crate::value_net::{merkmale, Netz};
 
 /// Stellschrauben des wertgeführten Spiels.
 #[derive(Clone, Debug)]
@@ -288,7 +288,7 @@ fn rolloute(
     }
     g.wissen_vorbereiten();
     let v = g.view(Some(pid));
-    let f = features(&g, &v, pid);
+    let f = merkmale(&g, &v, pid, net.features);
     net.wert(&f)
 }
 
