@@ -107,6 +107,65 @@ Nächster Test: PIMC nur für **Siedlungen und Städte** (wenige, folgenreiche E
 mit vier Welten; Straßen und Schiffe bleiben beim Heuristik-Bot. Danach wird das Modell mit
 den finalen Bot-Parametern neu trainiert und derselbe Vergleich wiederholt.
 
+### Phase A (5.000 Partien je Arm)
+
+Klassisch, vier Spieler, Seed 3.000.000, gemeinsame Seed-Reihe:
+
+| Arm | Siege | Quote | gegen Probe |
+|---|---:|---:|---:|
+| Kontrolle, normaler Bot | 1.263 / 4.997 | 25,28 % | −0,18 Pp (p = 0,16) |
+| Probe, `--kandidaten 0` | 1.254 / 4.997 | 25,10 % | — |
+| Siedlung/Stadt, 4 Welten | 1.291 / 4.996 | 25,84 % | **+0,74 Pp** (p = 0,19) |
+
+Die Harness-Kontrolle ist neutral: Der Probepfad allein kostet nichts. Der Bauplatzvergleich
+für Siedlungen und Städte zeigt einen positiven Trend von rund 0,7 Punkten, ist mit 5.000
+Partien aber noch nicht signifikant (McNemar 390 gegen 353 abweichende Partien).
+
+### Phase B (20.000 Partien je Arm)
+
+Derselbe Aufbau, dieselbe Seed-Reihe, nur länger:
+
+| Arm | Siege | Quote | gegen Probe |
+|---|---:|---:|---:|
+| Probe, `--kandidaten 0` | 4.966 / 19.992 | 24,84 % | — |
+| Siedlung/Stadt, 4 Welten | 5.113 / 19.992 | **25,58 %** | **+0,74 Pp, McNemar p = 0,0074** |
+
+Der Effekt bleibt über 5.000 und 20.000 Partien bei **+0,74 Prozentpunkten** und ist in der
+gepaarten Auswertung signifikant (1.562 Partien nur für Siedlung/Stadt, 1.415 nur für die
+Probe; McNemar p = 0,0074). Das gepaarte 95-%-Intervall der Differenz reicht von **+0,20 bis
++1,27 Prozentpunkten**; das ungepaarte Intervall (−0,12 bis +1,59) ist wegen der starken
+Korrelation der Seed-Paare zu konservativ.
+
+Eine gleich lange Kontrolle mit normalen Bots (19.996 Partien, dieselben Seeds) erreicht
+24,98 %. Der Wert-Bot liegt damit **+0,60 Prozentpunkte vor dem normalen Bot** (25,58 % gegen
+24,98 %; gepaartes 95-%-Intervall +0,06 bis +1,14, McNemar p = 0,030). Die Harness-Probe selbst
+bleibt mit 24,84 % praktisch auf Kontrollniveau.
+
+### Phase C (Retraining und Varianten)
+
+Für das Retraining wurden 5.000 Partien mit den finalen Bot-Parametern erzeugt (Seed 2.000.000)
+und neu trainiert. Die Prüf-AUC blieb mit 0,784 praktisch gleich (vorher 0,785); das neue
+Modell erreichte 25,67 % (gegen Probe 25,10 %, +0,58 Pp, p = 0,31) und war damit nicht besser
+als das alte. Weitere 5.000er-Läufe:
+
+- **Alle Bauarten** (Straßen und Schiffe mit verglichen): 24,37 % gegen 25,10 % Probe
+  (−0,72 Pp) — der Straßenvergleich schadet.
+- **Sechs Kandidaten** statt vier: 25,82 % gegen 25,84 % — kein Gewinn.
+- **3 Spieler / Nebel** (1.000 Partien, Modell nur aus klassischen 4er-Partien): 32,60 %
+  gegen 34,70 % bzw. 25,58 % gegen 27,48 % — das Modell ist dort miscalibriert; für diese
+  Varianten braucht es eigene Trainingsdaten.
+
+Ergebnis: Der sinnvolle Zuschnitt ist **Siedlungen und Städte, vier Kandidaten**. Straßen/Schiffe
+und mehr Kandidaten bringen nichts, ein Retraining mit den finalen Parametern verbessert den
+Kritiker nicht.
+
+### Phase D (acht Welten, 5.000 Partien)
+
+Mit acht statt vier Welten steigt der Wert-Bot im selben 5.000er-Vergleich auf **26,22 %**
+(gegen Probe 25,10 %: +1,12 Pp, gepaartes 95-%-Intervall +0,05 bis +2,19, McNemar p = 0,044).
+Gegen vier Welten sind es +0,38 Pp (p = 0,22), also richtungsweisend, aber nicht signifikant.
+Acht Welten kosten etwa doppelt so viel Rechenzeit; eine 20.000er-Bestätigung steht noch aus.
+
 Grenzen des ersten Schritts:
 
 - Nur die **Wahl des Bauplatzes** wird verglichen; ob überhaupt gebaut, gehandelt oder eine
@@ -117,7 +176,6 @@ Grenzen des ersten Schritts:
   Bauaktionen der Hauptphase.
 - Das Netz kennt nur Zustände zu Zugbeginn; Rollouts werden deshalb genau dort ausgewertet.
 - Die Daten stammen aus der klassischen Variante mit vier Spielern; für Nebel/Inseln und andere
-  Spielerzahlen braucht es zusätzliche Partien.
-- Ein A/B über mindestens 10.000 Partien entscheidet endgültig, ob eine Variante den normalen
-  Strategie-Bot schlägt. Erst danach lohnt die Einbettung in den Live-Server (Inferenz ist mit
-  dem JSON bereits möglich).
+  Spielerzahlen braucht es zusätzliche Partien (die 1.000er-Sanity zeigt dort rund −2 Punkte).
+- Für den Live-Server müsste der Wert-Bot noch eingebettet werden; die Inferenz ist mit dem
+  JSON bereits lauffähig. Acht Welten sind noch nicht über 20.000 Partien bestätigt.
