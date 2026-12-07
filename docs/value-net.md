@@ -229,8 +229,22 @@ zeigt einen positiven, aber noch nicht signifikanten Trend.
 In Inseln und Klassisch ist `discover_w` exakt wirkungslos (kein Nebel); in Nebel ist der
 Effekt mit Gewicht 1 nicht messbar, die reine Kanten-Routenblockade ist in dieser Form neutral.
 **Standard sind daher `island_w = 2` und `deny_res_w = 0,5`; `discover_w` und `block_route_w`
-bleiben verfügbar, stehen aber auf 0.** Eine 10.000er-Validierung der neuen Standardwerte
-gegen den alten Standard läuft.
+bleiben verfügbar, stehen aber auf 0.**
+
+### Validierung (10.000 Partien je Arm)
+
+Ein neuer Platz mit den Standardgewichten gegen drei alte Plätze, gegen vier alte Plätze als
+Kontrolle, gleiche Seeds:
+
+| Variante | Neu | Alt | Differenz | Gepaartes 95-%-CI | McNemar |
+|---|---:|---:|---:|---:|---:|
+| Inseln | **27,57 %** | 25,07 % | **+2,50 Pp** | +1,70 bis +3,30 | p < 0,00001 |
+| Klassisch | 25,38 % | 24,75 % | +0,63 Pp | −0,12 bis +1,38 | p = 0,10 |
+| Nebel | 25,19 % | 24,66 % | +0,53 Pp | −0,18 bis +1,24 | p = 0,15 |
+
+Die 5.000er-Werte waren Screening; maßgeblich ist diese 10.000er-Validierung. In Inseln bleibt
+ein deutlicher, signifikanter Gewinn; in Klassisch und Nebel sind es positive, aber nicht
+signifikante Trends. Die 5k-Screeningwerte (Inseln +4,2, Klassisch +1,7) waren optimistisch.
 
 Grenzen des ersten Schritts:
 
