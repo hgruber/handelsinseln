@@ -167,7 +167,8 @@ Der Plan ist abgeschlossen. Offen bleibt außerhalb dieses Plans:
   20.000–40.000 Partien je Arm mit gepaarter Auswertung – teuer, weil der Arm ohnehin der
   langsamste ist.
 - **Standard für die See-Varianten:** `aufbau,raeuber` sind bestätigt; die Konfiguration
-  sollte in künftigen Läufen beide enthalten.
+  sollte in künftigen Läufen beide enthalten. In Nebel +7,42 Pp (p = 2,4·10⁻¹⁷) und in
+  Inseln +5,84 Pp (p = 2,8·10⁻¹¹) gegen die Basis, je 5.000 Partien mit eigenem Modell.
 - **Live-Einbettung des Wert-Bots:** Die Inferenz ist mit dem JSON lauffähig, der
   wertgeführte Bot existiert aber nur in der Arena. Vor einer Einbettung in den Server
   müsste die Rechenzeit je Zug begrenzt werden.

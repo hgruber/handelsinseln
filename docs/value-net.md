@@ -423,6 +423,25 @@ Wegen der sehr ungleichen Kosten der Arme lohnt sich bei Wiederholungen ein **se
 mit allen Kernen** statt paralleler Arme mit festen Job-Zahlen: Die leichten Arme sind
 früher fertig, ihre Kerne lägen parallel aber brach.
 
+### See-Varianten (5.000 Partien je Arm)
+
+Dieselbe Kombination in Nebel und Inseln, mit je eigenem 239er-Win-Modell (Prüf-AUC 0,754
+bzw. 0,756), sonst gleicher Aufbau: vier Spieler, Seed 3.000.000, `--welten 4
+--kandidaten 4`.
+
+| Variante | Arm | Siege | Quote | Differenz | Gepaartes 95-%-CI | McNemar |
+|---|---|---:|---:|---:|---:|---:|
+| Nebel | Basis | 1.296 / 4.996 | 25,94 % | — | — | — |
+| Nebel | Kombination | 1.667 / 4.992 | **33,39 %** | **+7,42 Pp** | +5,71 bis +9,12 | p = 2,4·10⁻¹⁷ |
+| Inseln | Basis | 1.328 / 5.000 | 26,56 % | — | — | — |
+| Inseln | Kombination | 1.620 / 5.000 | **32,40 %** | **+5,84 Pp** | +4,13 bis +7,55 | p = 2,8·10⁻¹¹ |
+
+Differenz, CI und McNemar sind gepaart über die gemeinsamen Seeds (Nebel 4.988, Inseln
+5.000); die Quoten stammen aus den beendeten Partien. Abbrüche: Nebel 4 bzw. 8, Inseln
+keine. Die Kombination wirkt in beiden See-Varianten mindestens so stark wie klassisch
+(+5,76 Pp). Der frühere Befund, PIMC bringe in Nebel keinen Vorteil (Phase E), galt für den
+engen Suchraum Siedlung/Stadt; auf Startaufstellung und Räuber trifft er nicht zu.
+
 ## Kosten (Dezember 2026)
 
 Gemessen lokal (Intel i5-6400, vier Kerne, 24 Partien, Seed 9.100.000, `--jobs 4`,
