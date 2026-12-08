@@ -422,3 +422,41 @@ See-Varianten-Konfiguration.
 Wegen der sehr ungleichen Kosten der Arme lohnt sich bei Wiederholungen ein **serieller Lauf
 mit allen Kernen** statt paralleler Arme mit festen Job-Zahlen: Die leichten Arme sind
 früher fertig, ihre Kerne lägen parallel aber brach.
+
+## Kosten (Dezember 2026)
+
+Gemessen lokal (Intel i5-6400, vier Kerne, 24 Partien, Seed 9.100.000, `--jobs 4`,
+Zeitlimit 120 s); CPU-Zeit aus GNU `time -v`. Die absoluten Werte hängen von der Maschine
+ab, die Verhältnisse sind der Punkt. Die Entscheidungszahlen stammen aus den 10.000er-Läufen
+(Seed 3.000.000); „Wall/Partie“ ist der Durchsatz bei vier parallelen Partien.
+
+| Variante | Entscheidungen/Partie | CPU-Zeit/Partie | Wall/Partie | Max. RSS |
+|---|---:|---:|---:|---:|
+| Strategie-Bot (ohne Netz) | – | 1,7 s | 0,50 s | 6,3 MB |
+| Wert-Bot Basis `siedlung,stadt` | 3,7 | 4,6 s | 1,3 s | 7,7 MB |
+| + `aufbau` | +4,0 | 6,7 s | 2,1 s | 7,6 MB |
+| + `raeuber` | +7,6 | 12,9 s | 3,7 s | 7,5 MB |
+| + `aufbau,raeuber` | 15,3 | 14,7 s | 4,4 s | 7,6 MB |
+| + `aufbau,raeuber,stehlen` | +4,15 | 15,8 s | 4,6 s | 7,5 MB |
+| Basis, 2 Welten | 3,7 | 3,1 s | 0,9 s | 7,8 MB |
+
+Das Modell selbst ist billig: 1,06 MB JSON (239 Merkmale) bzw. 0,89 MB (183), im Image
++1 MB, im RAM rund 0,4 MB Parameter. Ein Netzaufruf kostet wenige Mikrosekunden. Die
+Rechenzeit entsteht durch die Suche: Je Entscheidung stehen bis zu vier Kandidaten × vier
+Welten; jeder Rollout determinisiert eine Welt, führt den Kandidaten aus und spielt bis zum
+nächsten Zugbeginn des Spielers (höchstens 200 Aktionen), wobei der Strategie-Bot für alle
+Plätze entscheidet. Das sind bei der Kombination rund 250 Rollouts pro Partie; jeder spielt
+je nach Phase einige Aktionen bis mehrere Züge weit.
+
+Grobe Zerlegung je Entscheidung (Differenz der Arme): Siedlung/Stadt ~1,2 s, Aufbau ~0,5 s
+(kurze Rollouts in der Startphase), Räuber ~1,1 s (viele und lange Rollouts), Stehlen
+~0,3 s (nur ein bis drei Kandidaten). Der Räubervergleich ist der größte Einzelposten:
+7,6 Entscheidungen je Partie kosten mehr als die 3,7 Bauentscheidungen der Basis.
+
+Für den Live-Server ist damit die Rechenzeit der Engpass, nicht der Speicher. Zwei Welten
+statt vier halbieren den Suchanteil (2,9 auf 1,4 s; insgesamt 3,1 statt 4,6 s CPU/Partie)
+und waren im 5.000er-Screening mit dem älteren Modell stärkemäßig gleich (24,47 % gegen
+24,45 %); für die Kombination ist das nicht geprüft. Der größte Hebel wäre ein Netz, das
+die Entscheidung direkt trifft – Aktion oder Aktionswert je Kandidat – statt sie über
+Rollouts zu bewerten: ein Forward-Pass pro Kandidat statt 16 Rollouts. Die Rollouts liefern
+dafür die Trainingsdaten; ob ein so destilliertes Netz die Stärke der Suche hält, ist offen.
