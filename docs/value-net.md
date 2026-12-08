@@ -67,13 +67,16 @@ Modell und Bericht liegen als `value-net.pt` und `value-net.json` neben dem Trai
 
 Die Sieg-AUC wird bei allen Zielen als Referenz mitgeschrieben. `--merkmale 183` beschränkt
 das Training auf den Grundblock, damit sich ein Vergleichsmodell auf denselben Partien
-trainieren lässt. `--export-json` legt `ziel` ins Modell-JSON; die Prüfzeilen enthalten bei
-`win` eine Wahrscheinlichkeit, bei `vp`/`rang` den Rohwert.
+trainieren lässt. `--export-json` legt `ziel` und den Mittelwert des Trainingsziels
+(`ziel_mittel`) ins Modell-JSON; die Prüfzeilen enthalten bei `win` eine Wahrscheinlichkeit,
+bei `vp`/`rang` den Rohwert. `ziel_mittel` ist der neutrale Ersatzwert, wenn ein Rollout im
+PIMC nicht zum eigenen Zugbeginn zurückkehrt.
 
 ## Inferenz in Rust
 
 `scripts/value_net.py --export-json value-net-rust.json` schreibt das Modell als JSON (Gewichte,
-Mittelwert/Streuung, Schichten, `ziel`) und einige Prüfzeilen mit der PyTorch-Ausgabe.
+Mittelwert/Streuung, Schichten, `ziel`, `ziel_mittel`) und einige Prüfzeilen mit der
+PyTorch-Ausgabe.
 Der Name unterscheidet sich bewusst vom Bericht `value-net.json`, den `--out value-net` anlegt.
 `rust/src/value_net.rs` rechnet es ohne Laufzeitabhängigkeit nach; dieselben Merkmale baut
 `value_net::features`, das auch der CSV-Export der Arena nutzt. Bei `ziel = win` gibt `wert`
@@ -98,7 +101,9 @@ rust/target/release/arena --partien 10000 --seed 3000000 \
 Für jeden Kandidaten werden `--welten` plausible Welten gezogen (fremde Hände gemäß dem
 öffentlichen Kartenwissen, sichere Karten bleiben), der Zug angewendet und die Partie bis zum
 nächsten Zugbeginn des Spielers weitergespielt. Dort bewertet das Netz den Zustand; der
-Kandidat mit dem höchsten Mittel gewinnt. `--kandidaten` begrenzt die Zahl der verglichenen
+Kandidat mit dem höchsten Mittel gewinnt. Kehrt ein Rollout nicht zum eigenen Zugbeginn
+zurück, zählt bei `win` der neutrale Wert 0,5, bei `vp`/`rang` der Trainingsmittelwert
+`ziel_mittel` – sonst läge der Abbruch außerhalb der Zielskala. `--kandidaten` begrenzt die Zahl der verglichenen
 Plätze (der Zug des Strategie-Bots ist immer dabei), `--pimc-aktionen` die Aktionen je Rollout.
 `--pimc-bauten` schränkt den Vergleich auf Entscheidungsarten ein (`siedlung,stadt,strasse,
 schiff,aufbau,raeuber`); `--kandidaten 0` schaltet ihn ganz ab, dann führt der Typ `wert` nur

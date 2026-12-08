@@ -23,6 +23,10 @@ pub struct Netz {
     /// `win`, `vp` oder `rang`; ältere Modelle ohne Feld sind `win`.
     #[serde(default = "ziel_standard")]
     pub ziel: String,
+    /// Mittelwert des Trainingsziels; neutraler Ersatzwert, wenn ein Rollout nicht
+    /// zum eigenen Zugbeginn zurückkehrt (bei `win` ungenutzt, dort gilt 0,5).
+    #[serde(default = "ziel_mittel_standard")]
+    pub ziel_mittel: f64,
     pub features: usize,
     pub hidden: Vec<usize>,
     pub mean: Vec<f64>,
@@ -32,6 +36,10 @@ pub struct Netz {
 
 fn ziel_standard() -> String {
     "win".to_string()
+}
+
+fn ziel_mittel_standard() -> f64 {
+    0.5
 }
 
 impl Netz {

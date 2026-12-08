@@ -214,7 +214,7 @@ def phasen_kennzahlen(ziel, turn, y_ziel, p, y_win):
     return out
 
 
-def exportiere_json(model, mittel, streuung, hidden, ziel, pfad, probe_x, probe_p):
+def exportiere_json(model, mittel, streuung, hidden, ziel, ziel_mittel, pfad, probe_x, probe_p):
     """Modell als JSON für die Rust-Inferenz schreiben (Gewichte in PyTorch-Reihenfolge)."""
     sd = model.state_dict()
     layers = []
@@ -228,6 +228,7 @@ def exportiere_json(model, mittel, streuung, hidden, ziel, pfad, probe_x, probe_
         "features": int(len(mittel)),
         "hidden": [int(h) for h in hidden],
         "ziel": ziel,
+        "ziel_mittel": float(ziel_mittel),
         "mean": [float(x) for x in mittel],
         "std": [float(x) for x in streuung],
         "layers": layers,
@@ -299,6 +300,7 @@ def main():
     xva = torch.from_numpy(((x[va] - mittel) / streuung).astype(np.float32))
     ytr = torch.from_numpy(zielwerte[tr])
     yva = zielwerte[va]
+    ziel_mittel = float(zielwerte[tr].mean())
     ywin_va = y_win[va]
     games_va = games[va]
     turn_va = turn[va]
@@ -367,6 +369,7 @@ def main():
                 "hidden": hidden,
                 "features": int(x.shape[1]),
                 "ziel": args.ziel,
+                "ziel_mittel": ziel_mittel,
             }, args.out + ".pt")
         else:
             ohne += 1
@@ -397,7 +400,7 @@ def main():
             probe_p = 1.0 / (1.0 + np.exp(-probe_roh)) if args.ziel == "win" else probe_roh
         else:
             probe_p = np.zeros(0)
-        exportiere_json(model, mittel, streuung, hidden, args.ziel,
+        exportiere_json(model, mittel, streuung, hidden, args.ziel, ziel_mittel,
                         args.export_json, probe_x, probe_p)
     bericht = {
         "csv": args.csv,
@@ -405,6 +408,7 @@ def main():
         "features": int(x.shape[1]),
         "hidden": hidden,
         "ziel": args.ziel,
+        "ziel_mittel": ziel_mittel,
         "partien": nspiele,
         "pruefpartien": npruef,
         "zeilen_training": int(tr.sum()),

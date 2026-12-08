@@ -425,8 +425,10 @@ fn rolloute(
         return endwert(&g, pid, &net.ziel);
     }
     // Ohne Rückkehr zum eigenen Zugbeginn wäre die Bewertung außerhalb der Trainingslage.
+    // Neutral ist bei `win` 0,5; bei `vp`/`rang` der Mittelwert des Trainingsziels, sonst
+    // läge der Abbruch außerhalb der Zielskala (bei `rang` z. B. unter dem Minimum 1).
     if !zurueck {
-        return 0.5;
+        return if net.ziel == "win" { 0.5 } else { net.ziel_mittel };
     }
     g.wissen_vorbereiten();
     let v = g.view(Some(pid));
