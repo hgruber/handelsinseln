@@ -19,7 +19,7 @@ use std::sync::{Arc, Mutex};
 use handelsinseln::bot::bot_act;
 use handelsinseln::botplay::{bot_play_with, BotParams};
 use handelsinseln::game::Game;
-use handelsinseln::pimc::{self, Konfig};
+use handelsinseln::pimc::{self, KandidatSample, Konfig};
 use handelsinseln::rng::Rng;
 use handelsinseln::value_net::{features_mit_strategie, Netz};
 use handelsinseln::wissen::hand_karten;
@@ -33,6 +33,14 @@ const TAKT_MS: i64 = 800;
 /// Value-Net-Ausgabe: eine CSV-Zeile je Zug des aktiven Spielers. Der Kopf entsteht
 /// beim ersten Satz, damit die Merkmalszahl nur an einer Stelle gepflegt werden muss.
 struct Export {
+    w: BufWriter<File>,
+    kopf: bool,
+    nf: Option<usize>,
+}
+
+/// Distillations-Ausgabe: je PIMC-Entscheidung und Kandidat eine Zeile mit den Merkmalen
+/// nach der Aktion und dem Wert der Suche.
+struct PimcExport {
     w: BufWriter<File>,
     kopf: bool,
     nf: Option<usize>,
@@ -352,6 +360,7 @@ fn partie(
     messen: bool,
     zeitlimit_ms: u64,
     export: Option<&Arc<Mutex<Export>>>,
+    export_pimc: Option<&Arc<Mutex<PimcExport>>>,
     wert: Option<&Arc<Netz>>,
     konfig: &Konfig,
     zaehler: &pimc::Zaehler,
@@ -391,6 +400,7 @@ fn partie(
     let mut aktionen = 0u32;
     let mut leer = 0u32;
     let mut export_rows: Vec<(usize, u64, Vec<f64>)> = Vec::new();
+    let mut pimc_rows: Vec<KandidatSample> = Vec::new();
     let mut letzte_export_runde: u64 = 0;
     while g.S.phase != "ended" {
         // Ein zähes Spiel darf die ganze Auswertung nicht blockieren (Tuning mit fester Wanduhr).
@@ -430,6 +440,7 @@ fn partie(
                         now,
                         konfig,
                         zaehler,
+                        if export_pimc.is_some() { Some(&mut pimc_rows) } else { None },
                     ) {
                         Err(_) => bot_act(&mut g, pid, &rnd, true),
                         ok => ok,
@@ -492,6 +503,31 @@ fn partie(
             writeln!(w.w).map_err(|e| e.to_string())?;
         }
     }
+    if let Some(out) = export_pimc {
+        let mut w = out.lock().unwrap();
+        for s in pimc_rows {
+            if !w.kopf {
+                write!(w.w, "game,pid,turn,art,kandidat,y_pimc").map_err(|e| e.to_string())?;
+                for i in 0..s.merkmale.len() {
+                    write!(w.w, ",f{i}").map_err(|e| e.to_string())?;
+                }
+                writeln!(w.w).map_err(|e| e.to_string())?;
+                w.kopf = true;
+                w.nf = Some(s.merkmale.len());
+            }
+            if let Some(nf) = w.nf {
+                if nf != s.merkmale.len() {
+                    return Err(format!("Merkmalszahl {nf} != {}", s.merkmale.len()));
+                }
+            }
+            write!(w.w, "{seed},{},{},{},{},{:.6}", s.pid, s.turn, s.art, s.kandidat, s.wert)
+                .map_err(|e| e.to_string())?;
+            for x in s.merkmale {
+                write!(w.w, ",{x:.6}").map_err(|e| e.to_string())?;
+            }
+            writeln!(w.w).map_err(|e| e.to_string())?;
+        }
+    }
     Ok(Ergebnis {
         sieger: g.S.winner,
         punkte: (0..typen.len()).map(|p| g.vp(p)).collect(),
@@ -535,8 +571,10 @@ fn main() {
     let mut jobs_max = 0usize;
     let mut zeitlimit: u64 = 0;
     let mut export_pfad: Option<String> = None;
+    let mut export_pimc_pfad: Option<String> = None;
     let mut ergebnisse_pfad: Option<String> = None;
     let mut wert_pfad: Option<String> = None;
+    let mut direkt = false;
     let mut welten: usize = 4;
     let mut kandidaten: usize = 6;
     let mut pimc_aktionen: u32 = 200;
@@ -560,6 +598,11 @@ fn main() {
             i += 1;
             continue;
         }
+        if args[i] == "--direkt" {
+            direkt = true;
+            i += 1;
+            continue;
+        }
         if args[i] == "--params-dump" {
             let mut p = BotParams::default();
             p.style = Some([1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0]);
@@ -574,6 +617,7 @@ fn main() {
             "--jobs" => jobs_max = wert(i).parse().expect("--jobs: Zahl erwartet"),
             "--zeitlimit" => zeitlimit = wert(i).parse().expect("--zeitlimit: Sekunden erwartet"),
             "--export" => export_pfad = Some(wert(i)),
+            "--export-pimc" => export_pimc_pfad = Some(wert(i)),
             "--ergebnisse" => ergebnisse_pfad = Some(wert(i)),
             "--wert" => wert_pfad = Some(wert(i)),
             "--welten" => welten = wert(i).parse().expect("--welten: Zahl erwartet"),
@@ -587,7 +631,7 @@ fn main() {
             }
             "-h" | "--help" => {
                 println!(
-                    "Aufruf: arena [--partien N] [--seed S] [--spieler a,b,c] [--regeln JSON] [--jobs N] [--zeitlimit SEK] [--json] [--export DATEI] [--wissen] [--wert DATEI] [--welten K] [--kandidaten N] [--pimc-aktionen N] [--pimc-bauten LISTE] [--params-dump]"
+                    "Aufruf: arena [--partien N] [--seed S] [--spieler a,b,c] [--regeln JSON] [--jobs N] [--zeitlimit SEK] [--json] [--export DATEI] [--export-pimc DATEI] [--direkt] [--wissen] [--wert DATEI] [--welten K] [--kandidaten N] [--pimc-aktionen N] [--pimc-bauten LISTE] [--params-dump]"
                 );
                 println!("Typen: baumeister, haendler, ritter, wert, test, auto; Stärke je Platz mit typ/stufe (leicht, mittel, stark).");
                 println!("Parameter je Platz mit typ@datei.json (z. B. ritter@champion.json); --params-dump gibt die Standardwerte aus.");
@@ -595,6 +639,8 @@ fn main() {
                 println!("--json gibt eine maschinenlesbare Zusammenfassung mit 95-%-Bereich aus.");
                 println!("--zeitlimit bricht zähe Partien nach SEK Sekunden ab (0 = ohne Grenze; gut fürs Tuning).");
                 println!("--export schreibt je Zug eine Merkmalszeile mit Spielausgang als CSV (Value-Net).");
+                println!("--export-pimc schreibt je PIMC-Entscheidung und Kandidat Merkmale und Suchwert (Distillation).");
+                println!("--direkt bewertet die Kandidaten ohne Rollouts direkt mit dem Netz (Distillation).");
                 println!("--ergebnisse schreibt je beendeter Partie Seed und Sieger-Label als CSV (A/B-Auswertung).");
                 println!("--wert lädt ein Value-Net (JSON); Typ wert vergleicht damit Bauplätze über K Welten (--welten, --kandidaten).");
                 println!("--pimc-bauten begrenzt den Vergleich auf siedlung,stadt,strasse,schiff,aufbau,raeuber,stehlen; --kandidaten 0 schaltet ihn ab.");
@@ -627,6 +673,7 @@ fn main() {
         kandidaten,
         max_aktionen: pimc_aktionen.max(1),
         bauten: pimc_bauten,
+        direkt,
     };
 
     let mut wertung: IndexMap<String, Wertung> = IndexMap::new();
@@ -646,15 +693,23 @@ fn main() {
         });
         Arc::new(Mutex::new(Export { w: BufWriter::new(file), kopf: false, nf: None }))
     });
+    let export_pimc: Option<Arc<Mutex<PimcExport>>> = export_pimc_pfad.map(|p| {
+        let file = File::create(&p).unwrap_or_else(|e| {
+            eprintln!("--export-pimc {p}: {e}");
+            std::process::exit(2)
+        });
+        Arc::new(Mutex::new(PimcExport { w: BufWriter::new(file), kopf: false, nf: None }))
+    });
     let naechste = Arc::new(Mutex::new(0u32));
     let zaehler = Arc::new(pimc::Zaehler::default());
     let laeufe: Vec<_> = (0..jobs)
         .map(|_| {
-            let (basis, regeln, naechste, export, netz, konfig, zaehler) = (
+            let (basis, regeln, naechste, export, export_pimc, netz, konfig, zaehler) = (
                 basis.clone(),
                 regeln.clone(),
                 naechste.clone(),
                 export.clone(),
+                export_pimc.clone(),
                 netz.clone(),
                 konfig.clone(),
                 zaehler.clone(),
@@ -683,6 +738,7 @@ fn main() {
                             messen,
                             zeitlimit * 1000,
                             export.as_ref(),
+                            export_pimc.as_ref(),
                             netz.as_ref(),
                             &konfig,
                             &zaehler,

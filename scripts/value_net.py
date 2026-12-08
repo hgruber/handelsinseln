@@ -145,13 +145,17 @@ class MLP(nn.Module):
 
 def lade_csv(pfad):
     t0 = time.time()
+    with open(pfad, encoding="utf-8") as f:
+        kopf = f.readline().strip().split(",")
+    # Distillation: `game,pid,turn,art,kandidat,y_pimc,f0...` (6 Meta-Spalten).
+    nmeta = 6 if "y_pimc" in kopf else 5
     daten = np.loadtxt(pfad, delimiter=",", skiprows=1, dtype=np.float64)
     if daten.ndim == 1:
         daten = daten.reshape(1, -1)
-    meta = daten[:, :5]
-    x = daten[:, 5:]
+    meta = daten[:, :nmeta]
+    x = daten[:, nmeta:]
     print(f"{len(daten):,} Zeilen, {x.shape[1]} Merkmale, geladen in {time.time()-t0:.1f} s")
-    return meta, x
+    return meta, x, nmeta
 
 
 def aufteilung(games, val_frac, seed):
@@ -176,22 +180,23 @@ def kennzahlen(y, p):
     }
 
 
-def kennzahlen_ziel(ziel, games, y_ziel, p, y_win):
-    """Prüf-Metriken des Ziels; die Sieg-AUC bleibt als Referenz erhalten."""
+def kennzahlen_ziel(ziel, games, y_ziel, p, y_win=None):
+    """Prüf-Metriken des Ziels; die Sieg-AUC bleibt als Referenz erhalten, wenn es sie gibt."""
     if ziel == "win":
         return kennzahlen(y_ziel, p)
     d = {
         "n": int(len(y_ziel)),
         "mae": float(np.abs(p - y_ziel).mean()) if len(y_ziel) else 0.0,
         "spearman": spearman(y_ziel, p),
-        "win_auc": auc_roc(y_win, p),
     }
+    if y_win is not None:
+        d["win_auc"] = auc_roc(y_win, p)
     if ziel == "rang":
         d["rang_treffer"] = rang_treffer(games, y_ziel, p)
     return d
 
 
-def phasen_kennzahlen(ziel, turn, y_ziel, p, y_win):
+def phasen_kennzahlen(ziel, turn, y_ziel, p, y_win=None):
     """Prüf-Metriken je Viertel der Zugnummer (Früh-, Mittel-, Spätspiel)."""
     turn = np.asarray(turn)
     if len(turn) == 0:
@@ -212,7 +217,8 @@ def phasen_kennzahlen(ziel, turn, y_ziel, p, y_win):
             d["spearman"] = spearman(y_ziel[m], p[m])
             d["ziel"] = float(y_ziel[m].mean())
         d["vorhersage"] = float(p[m].mean())
-        d["win_auc"] = auc_roc(y_win[m], p[m])
+        if y_win is not None:
+            d["win_auc"] = auc_roc(y_win[m], p[m])
         out.append(d)
     return out
 
@@ -452,8 +458,9 @@ def main():
     ap.add_argument("--csv", required=True)
     ap.add_argument("--out", default="value-net")
     ap.add_argument(
-        "--ziel", choices=("win", "vp", "rang"), default="win",
-        help="Ziel: Sieg (BCE), Siegpunkte (MSE) oder Rang (MSE, n+1-Rang)",
+        "--ziel", choices=("win", "vp", "rang", "pimc"), default="win",
+        help="Ziel: Sieg (BCE), Siegpunkte (MSE), Rang (MSE, n+1-Rang) oder "
+             "PIMC-Suchwert (MSE, Distillation)",
     )
     ap.add_argument("--verlust", choices=("punkt", "paar"), default="punkt",
                     help="punkt: Zielwert je Zeile; paar: paarweises Ranking "
@@ -477,7 +484,7 @@ def main():
     torch.set_num_threads(args.threads)
     geraet = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
-    meta, x = lade_csv(args.csv)
+    meta, x, nmeta = lade_csv(args.csv)
     if args.merkmale:
         if args.merkmale > x.shape[1]:
             raise SystemExit(f"--merkmale {args.merkmale}: CSV hat nur {x.shape[1]} Merkmale")
@@ -486,11 +493,24 @@ def main():
     games = meta[:, 0].astype(np.int64)
     pids = meta[:, 1].astype(np.int64)
     turn = meta[:, 2].astype(np.int64)
-    y_win = meta[:, 3].astype(np.float32)
-    y_vp = meta[:, 4].astype(np.float32)
+    hat_win = nmeta == 5
+    if hat_win:
+        y_win = meta[:, 3].astype(np.float32)
+        y_vp = meta[:, 4].astype(np.float32)
+        y_pimc = None
+    else:
+        y_win = None
+        y_vp = None
+        y_pimc = meta[:, 5].astype(np.float32)
     tr, va, nspiele, npruef = aufteilung(games, args.val, args.seed)
     if not tr.any() or not va.any():
         raise SystemExit("zu wenige Partien für Training und Prüfung")
+    if args.ziel == "pimc" and y_pimc is None:
+        raise SystemExit("--ziel pimc braucht --export-pimc-Daten")
+    if args.ziel != "pimc" and y_pimc is not None:
+        raise SystemExit("PIMC-Daten brauchen --ziel pimc")
+    if args.verlust == "paar" and not hat_win:
+        raise SystemExit("--verlust paar braucht win/vp/rang-Daten")
     zielname = "rang (paarweise)" if args.verlust == "paar" else args.ziel
     print(f"Ziel: {zielname}, Partien: {nspiele} (Prüfung {npruef}), "
           f"Zeilen: Training {tr.sum():,}, Prüfung {va.sum():,}")
@@ -504,7 +524,9 @@ def main():
         trainiere_paar(args, games, pids, turn, y_vp, x, tr, va, nspiele, npruef,
                        mittel, streuung, xtr, xva, geraet)
         return
-    if args.ziel == "vp":
+    if args.ziel == "pimc":
+        zielwerte = y_pimc
+    elif args.ziel == "vp":
         zielwerte = y_vp
     elif args.ziel == "rang":
         zielwerte = rang_ziel(games, pids, y_vp).astype(np.float32)
@@ -513,7 +535,7 @@ def main():
     ytr = torch.from_numpy(zielwerte[tr])
     yva = zielwerte[va]
     ziel_mittel = float(zielwerte[tr].mean())
-    ywin_va = y_win[va]
+    ywin_va = y_win[va] if hat_win else None
     games_va = games[va]
     turn_va = turn[va]
 
@@ -546,8 +568,10 @@ def main():
         with torch.no_grad():
             roh = model(xva.to(geraet)).cpu().numpy()
         pva = 1.0 / (1.0 + np.exp(-roh)) if args.ziel == "win" else roh
-        win_auc = auc_roc(ywin_va, roh)
-        eintrag = {"epoche": epoche, "verlust": summe / n, "win_auc": float(win_auc)}
+        win_auc = auc_roc(ywin_va, roh) if ywin_va is not None else None
+        eintrag = {"epoche": epoche, "verlust": summe / n}
+        if win_auc is not None:
+            eintrag["win_auc"] = float(win_auc)
         if args.ziel == "win":
             metrik = auc_roc(yva, pva)
             eintrag.update({"auc": float(metrik), "brier": float(((pva - yva) ** 2).mean())})
@@ -556,7 +580,7 @@ def main():
             metrik = float(np.abs(pva - yva).mean())
             eintrag.update({"mae": metrik, "spearman": spearman(yva, pva)})
             meldung = f"Prüf-MAE {metrik:.4f}, Spearman {eintrag['spearman']:.4f}"
-        else:
+        elif args.ziel == "rang":
             metrik = spearman(yva, pva)
             eintrag.update({
                 "mae": float(np.abs(pva - yva).mean()),
@@ -565,9 +589,14 @@ def main():
             })
             meldung = (f"Prüf-Spearman {metrik:.4f}, Rang-Treffer {eintrag['rang_treffer']:.3f}, "
                        f"MAE {eintrag['mae']:.4f}")
+        else:
+            metrik = spearman(yva, pva)
+            eintrag.update({"mae": float(np.abs(pva - yva).mean()), "spearman": metrik})
+            meldung = f"Prüf-MAE {eintrag['mae']:.4f}, Spearman {metrik:.4f}"
         eintrag["metrik"] = float(metrik)
         lauf.append(eintrag)
-        print(f"Epoche {epoche:3d}: Verlust {summe/n:.4f}, {meldung}, Win-AUC {win_auc:.4f}")
+        win_text = f", Win-AUC {win_auc:.4f}" if win_auc is not None else ""
+        print(f"Epoche {epoche:3d}: Verlust {summe/n:.4f}, {meldung}{win_text}")
         besser = metrik > beste + 1e-5 if hoch_besser else metrik < beste - 1e-6
         if besser:
             beste = metrik
@@ -627,7 +656,8 @@ def main():
         "zeilen_pruefung": int(va.sum()),
         "beste_epoche": beste_epoche,
         "beste_pruef_metrik": float(beste),
-        "training": kennzahlen_ziel(args.ziel, games[tr], zielwerte[tr], ptr, y_win[tr]),
+        "training": kennzahlen_ziel(args.ziel, games[tr], zielwerte[tr], ptr,
+                                    y_win[tr] if hat_win else None),
         "pruefung": kennzahlen_ziel(args.ziel, games_va, yva, pva, ywin_va),
         "pruefung_phasen": phasen_kennzahlen(args.ziel, turn_va, yva, pva, ywin_va),
         "verlauf": lauf,

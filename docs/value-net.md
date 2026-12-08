@@ -460,3 +460,41 @@ und waren im 5.000er-Screening mit dem älteren Modell stärkemäßig gleich (24
 die Entscheidung direkt trifft – Aktion oder Aktionswert je Kandidat – statt sie über
 Rollouts zu bewerten: ein Forward-Pass pro Kandidat statt 16 Rollouts. Die Rollouts liefern
 dafür die Trainingsdaten; ob ein so destilliertes Netz die Stärke der Suche hält, ist offen.
+
+## Distillation der Suche (Dezember 2026)
+
+Die Suche bewertet jeden Kandidaten, bevor sie sich entscheidet. Diesen Wert kann ein Netz
+direkt vorhersagen: Statt bis zu 16 Rollouts (4 Kandidaten × 4 Welten) genügt ein
+Forward-Pass je Kandidat. Das Werkzeug ist vorhanden; die Auswertung steht noch aus.
+
+- `arena --export-pimc DATEI` schreibt je PIMC-Entscheidung und Kandidat eine Zeile
+  `game,pid,turn,art,kandidat,y_pimc,f0,...` (6 Meta-Spalten + Merkmale). Die Merkmale
+  entstehen nach der Aktion auf dem echten Spiel aus eigener Sicht und öffentlichem Wissen;
+  `y_pimc` ist der Mittelwert der Suche über die Welten.
+- `arena --direkt` bewertet die Kandidaten ohne Rollouts: Aktion ausführen, Merkmale
+  berechnen, Netz anwenden, höchster Wert gewinnt. `--welten` wird dabei ignoriert.
+- `scripts/value_net.py --ziel pimc` trainiert auf den Suchwert (MSE, Rohwert, Frühstopp
+  nach Spearman). Das Modell-JSON trägt `ziel = pimc`; die Rust-Inferenz gibt den Rohwert
+  zurück, ältere Modelle bleiben gültig.
+
+Der geplante Ablauf (nach dem See-A/B):
+
+```bash
+# Suchwerte als Trainingsdaten (PIMC-Arm mit Netz m239-win)
+arena --partien 10000 --seed 4000000 --spieler wert,baumeister,haendler,ritter \
+  --jobs 24 --zeitlimit 120 --wert m239-win-rust.json --welten 4 --kandidaten 4 \
+  --pimc-bauten siedlung,stadt,aufbau,raeuber --export-pimc pimc-samples.csv --json
+# Destillation
+python3 scripts/value_net.py --csv pimc-samples.csv --ziel pimc --out q-net \
+  --export-json q-net-rust.json
+# A/B: direktes Q-Netz gegen PIMC und gegen den Strategie-Bot
+arena --partien 10000 --seed 3000000 --spieler wert,baumeister,haendler,ritter \
+  --jobs 24 --zeitlimit 120 --wert q-net-rust.json --direkt --kandidaten 4 \
+  --pimc-bauten siedlung,stadt,aufbau,raeuber --json
+```
+
+Verglichen wird gegen denselben Arm mit PIMC (`--welten 4 --kandidaten 4`) und gegen den
+Strategie-Bot; maßgeblich ist die gepaarte Siegquote. Der direkte Modus spart die Rollouts,
+kostet aber Genauigkeit, weil das Netz den Zustand nur direkt nach der Aktion sieht. Hält
+das destillierte Netz die Stärke der Suche, wäre der Wert-Bot auch auf dem Raspberry Pi
+bezahlbar.

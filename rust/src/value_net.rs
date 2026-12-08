@@ -1,6 +1,7 @@
 //! Value-Net: kleines MLP, das aus der Sicht eines Spielers dessen Spielwert schätzt.
 //! Das Ziel steht im Modell (`ziel`): `win` = Siegwahrscheinlichkeit (Sigmoid-Ausgabe),
-//! `vp` = Siegpunkte (roh) oder `rang` = `n + 1 - Rang` (roh, höher ist besser).
+//! `vp` = Siegpunkte (roh), `rang` = `n + 1 - Rang` (roh) oder `pimc` = Suchwert
+//! der Suche (roh, Distillation); höher ist immer besser.
 //! Die Gewichte kommen als JSON aus `scripts/value_net.py --export-json`; das
 //! Merkmalsformat ist dasselbe wie beim Arena-Export (`arena --export`).
 use serde::Deserialize;
@@ -55,7 +56,7 @@ impl Netz {
     }
 
     fn pruefen(&self) -> Result<(), String> {
-        if !matches!(self.ziel.as_str(), "win" | "vp" | "rang") {
+        if !matches!(self.ziel.as_str(), "win" | "vp" | "rang" | "pimc") {
             return Err(format!("Value-Net: unbekanntes Ziel {}", self.ziel));
         }
         if self.features == 0
@@ -79,7 +80,7 @@ impl Netz {
     }
 
     /// Spielwert für einen Merkmalsvektor (Rohwerte, Standardisierung innen). Bei `win`
-    /// eine Wahrscheinlichkeit, bei `vp`/`rang` der Rohwert; höher ist immer besser.
+    /// eine Wahrscheinlichkeit, bei `vp`/`rang`/`pimc` der Rohwert; höher ist immer besser.
     pub fn wert(&self, f: &[f64]) -> f64 {
         assert_eq!(
             f.len(),

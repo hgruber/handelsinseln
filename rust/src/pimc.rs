@@ -38,12 +38,32 @@ pub struct Konfig {
     pub max_aktionen: u32,
     /// Welche Bauarten verglichen werden.
     pub bauten: Bauten,
+    /// Ohne Rollouts: Kandidaten direkt nach der Aktion mit dem Netz bewerten.
+    pub direkt: bool,
 }
 
 impl Default for Konfig {
     fn default() -> Self {
-        Konfig { welten: 4, kandidaten: 6, max_aktionen: 200, bauten: Bauten::ALLE }
+        Konfig {
+            welten: 4,
+            kandidaten: 6,
+            max_aktionen: 200,
+            bauten: Bauten::ALLE,
+            direkt: false,
+        }
     }
+}
+
+/// Ein Trainingsbeispiel der Suche: die Merkmale nach einer Kandidaten-Aktion und der
+/// PIMC-Wert, den die Suche diesem Kandidaten zuweist (Distillation).
+#[derive(Clone, Debug)]
+pub struct KandidatSample {
+    pub pid: usize,
+    pub turn: u64,
+    pub art: usize,
+    pub kandidat: u32,
+    pub wert: f64,
+    pub merkmale: Vec<f64>,
 }
 
 /// Auswahl der Bauarten für den Platzvergleich.
@@ -475,6 +495,22 @@ fn rolloute(
     net.wert(&f)
 }
 
+/// Merkmale nach der Aktion auf dem echten Spiel und der Wert des Netzes. Das ist die
+/// Eingabe für den direkten Modus und die Distillation: ein Forward-Pass statt Rollouts.
+fn direkt_wert(game: &Game, pid: usize, aktion: &Value, net: &Netz) -> Option<(f64, Vec<f64>)> {
+    let mut probe = game.clone();
+    probe.lens = None;
+    probe.len_key = None;
+    if probe.act(pid, aktion).is_err() {
+        return None;
+    }
+    probe.wissen_vorbereiten();
+    let vv = probe.view(Some(pid));
+    let f = merkmale(&probe, &vv, pid, net.features);
+    let w = net.wert(&f);
+    Some((w, f))
+}
+
 fn wert_der_aktion(
     game: &Game,
     pid: usize,
@@ -507,6 +543,7 @@ pub fn zug(
     now: i64,
     konfig: &Konfig,
     zaehler: &Zaehler,
+    mut sammler: Option<&mut Vec<KandidatSample>>,
 ) -> Result<bool, GameError> {
     let meine = params.get(pid).copied().unwrap_or(params[0]);
     if game.S.phase != "setup" && game.S.phase != "main" {
@@ -567,11 +604,34 @@ pub fn zug(
         .wrapping_mul(0x9E37_79B9)
         ^ (game.S.v as u32)
         ^ (pid as u32).wrapping_mul(0x85EB_CA6B);
+    let art = art_index(typ);
     let mut beste = (f64::NEG_INFINITY, 0usize);
     for (i, k) in kandidaten.iter().enumerate() {
-        // Gleiche Welten für alle Kandidaten (Common Random Numbers), damit der Vergleich
-        // nicht am Zufall der Stichprobe hängt.
-        if let Some(w) = wert_der_aktion(game, pid, k, params, net, konfig, seed) {
+        // Für den direkten Modus und den Distillations-Export werden die Merkmale nach der
+        // Aktion auf dem echten Spiel berechnet; der PIMC-Wert kommt aus den Welten.
+        let direkt = if konfig.direkt || sammler.is_some() {
+            direkt_wert(game, pid, k, net)
+        } else {
+            None
+        };
+        let w = if konfig.direkt {
+            direkt.as_ref().map(|(w, _)| *w)
+        } else {
+            // Gleiche Welten für alle Kandidaten (Common Random Numbers), damit der
+            // Vergleich nicht am Zufall der Stichprobe hängt.
+            wert_der_aktion(game, pid, k, params, net, konfig, seed)
+        };
+        if let Some(w) = w {
+            if let (Some(s), Some(art), Some((_, f))) = (sammler.as_deref_mut(), art, direkt.as_ref()) {
+                s.push(KandidatSample {
+                    pid,
+                    turn: game.S.turn_no,
+                    art,
+                    kandidat: i as u32,
+                    wert: w,
+                    merkmale: f.clone(),
+                });
+            }
             if w > beste.0 {
                 beste = (w, i);
             }
