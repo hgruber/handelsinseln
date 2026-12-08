@@ -4,5 +4,6 @@ data/
 tests/mock/readme_*.json
 __pycache__/
 .claude/worktrees/
+partien.jsonl
 
 rust/target/
