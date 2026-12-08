@@ -354,6 +354,7 @@ fn partie(
     export: Option<&Arc<Mutex<Export>>>,
     wert: Option<&Arc<Netz>>,
     konfig: &Konfig,
+    zaehler: &pimc::Zaehler,
 ) -> Result<Ergebnis, String> {
     let rnd = Arc::new(Mutex::new(Rng::seeded(seed)));
     let mut wissen = WissenWert::default();
@@ -420,7 +421,16 @@ fn partie(
                 "auto" => Ok(false),
                 "test" => bot_act(&mut g, pid, &rnd, false),
                 "wert" if wert.is_some() => {
-                    match pimc::zug(&mut g, pid, &params_all, wert.unwrap(), &rnd, now, konfig) {
+                    match pimc::zug(
+                        &mut g,
+                        pid,
+                        &params_all,
+                        wert.unwrap(),
+                        &rnd,
+                        now,
+                        konfig,
+                        zaehler,
+                    ) {
                         Err(_) => bot_act(&mut g, pid, &rnd, true),
                         ok => ok,
                     }
@@ -587,7 +597,7 @@ fn main() {
                 println!("--export schreibt je Zug eine Merkmalszeile mit Spielausgang als CSV (Value-Net).");
                 println!("--ergebnisse schreibt je beendeter Partie Seed und Sieger-Label als CSV (A/B-Auswertung).");
                 println!("--wert lädt ein Value-Net (JSON); Typ wert vergleicht damit Bauplätze über K Welten (--welten, --kandidaten).");
-                println!("--pimc-bauten begrenzt den Vergleich auf siedlung,stadt,strasse,schiff; --kandidaten 0 schaltet ihn ab.");
+                println!("--pimc-bauten begrenzt den Vergleich auf siedlung,stadt,strasse,schiff,aufbau,raeuber; --kandidaten 0 schaltet ihn ab.");
                 return;
             }
             other => {
@@ -637,15 +647,17 @@ fn main() {
         Arc::new(Mutex::new(Export { w: BufWriter::new(file), kopf: false, nf: None }))
     });
     let naechste = Arc::new(Mutex::new(0u32));
+    let zaehler = Arc::new(pimc::Zaehler::default());
     let laeufe: Vec<_> = (0..jobs)
         .map(|_| {
-            let (basis, regeln, naechste, export, netz, konfig) = (
+            let (basis, regeln, naechste, export, netz, konfig, zaehler) = (
                 basis.clone(),
                 regeln.clone(),
                 naechste.clone(),
                 export.clone(),
                 netz.clone(),
                 konfig.clone(),
+                zaehler.clone(),
             );
             std::thread::spawn(move || {
                 let mut out = Vec::new();
@@ -673,6 +685,7 @@ fn main() {
                             export.as_ref(),
                             netz.as_ref(),
                             &konfig,
+                            &zaehler,
                         ),
                     ));
                 }
@@ -755,18 +768,19 @@ fn main() {
                 })
             })
             .collect();
-        println!(
-            "{}",
-            serde_json::json!({
-                "partien": fertig,
-                "abgebrochen": fehler,
-                "ohne_sieger": ohne,
-                "zuege": if fertig > 0 { zuege as f64 / fertig as f64 } else { 0.0 },
-                "langsamste_partie_ms": langsamste,
-                "aktionen_max": aktionen_max,
-                "typen": typen,
-            })
-        );
+        let mut bericht = serde_json::json!({
+            "partien": fertig,
+            "abgebrochen": fehler,
+            "ohne_sieger": ohne,
+            "zuege": if fertig > 0 { zuege as f64 / fertig as f64 } else { 0.0 },
+            "langsamste_partie_ms": langsamste,
+            "aktionen_max": aktionen_max,
+            "typen": typen,
+        });
+        if netz.is_some() {
+            bericht["pimc"] = zaehler.als_json();
+        }
+        println!("{}", bericht);
         return;
     }
     println!("Partien: {fertig} beendet, {fehler} abgebrochen, {ohne} ohne Sieger");
@@ -793,6 +807,9 @@ fn main() {
             "{:<16} {:>8} {:>7} {:>7.1}% {:>9.1} {:>10.2} {:>10.2} {:>10.2}",
             k, w.partien, w.siege, q, half, p, hs, hb
         );
+    }
+    if netz.is_some() {
+        zaehler.ausgeben();
     }
     if messen {
         wissen_gesamt.ausgeben();

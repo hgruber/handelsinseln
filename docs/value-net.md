@@ -100,8 +100,13 @@ Für jeden Kandidaten werden `--welten` plausible Welten gezogen (fremde Hände 
 nächsten Zugbeginn des Spielers weitergespielt. Dort bewertet das Netz den Zustand; der
 Kandidat mit dem höchsten Mittel gewinnt. `--kandidaten` begrenzt die Zahl der verglichenen
 Plätze (der Zug des Strategie-Bots ist immer dabei), `--pimc-aktionen` die Aktionen je Rollout.
-`--pimc-bauten` schränkt den Vergleich auf Bauarten ein (`siedlung,stadt,strasse,schiff`);
-`--kandidaten 0` schaltet ihn ganz ab, dann führt der Typ `wert` nur den normalen Bot-Zug aus.
+`--pimc-bauten` schränkt den Vergleich auf Entscheidungsarten ein (`siedlung,stadt,strasse,
+schiff,aufbau,raeuber`); `--kandidaten 0` schaltet ihn ganz ab, dann führt der Typ `wert` nur
+den normalen Bot-Zug aus. `aufbau` vergleicht die Plätze der Startaufstellung
+(`place_settlement`, `place_road`, `place_ship`), `raeuber` die Felder von Räuber und Pirat
+(`move_robber`, `move_pirate`). Beide sind abschaltbar und nicht im bisherigen Standard
+enthalten. `--json` meldet unter `pimc` je Art, wie oft der Vergleich entschieden und den
+Bot-Zug übersteuert hat.
 Mit den Standardwerten (4 Welten, 6 Kandidaten) kostet eine Partie auf vier Kernen rund sechs
 Sekunden; für einen ersten A/B sind `--welten 2 --kandidaten 4` etwa dreimal schneller.
 
@@ -330,3 +335,63 @@ Der Vorsprung der 239 Merkmale bleibt positiv, liegt aber unter dem Kriterium vo
 glatteren Ziele `vp` und `rang` helfen im PIMC nicht; ein GNN oder Self-Play wird auf
 dieser Grundlage nicht angeschlossen. Die Zielmodi und die 239er-Inferenz bleiben als
 Werkzeug erhalten.
+
+## Aufbau- und Räubervergleich (Dezember 2026)
+
+Der bisherige Platzvergleich deckte nur Siedlung und Stadt in der Hauptphase ab. Zwei
+folgenreiche Entscheidungen blieben Heuristik: die Startaufstellung und die Wahl von
+Räuber/Pirat. Beide sind jetzt opt-in im PIMC (`--pimc-bauten ... aufbau,raeuber`); der
+bisherige Standard aus vier Bauarten bleibt unverändert. Für die Diagnose meldet `--json`
+je Entscheidungsart, wie oft der Vergleich zum Zug kam und den Bot-Zug übersteuerte.
+
+### Diagnose (5.000 Partien je Arm, Modell m239-win)
+
+| Entscheidungsart | Entscheidungen | je Partie | übersteuert |
+|---|---:|---:|---:|
+| Siedlung | 6.361 | 1,3 | 29,1 % |
+| Stadt | 11.909 | 2,4 | 28,8 % |
+| Aufbau (Siedlung + Weg) | 20.000 | 4,0 | 22,0 % |
+| Räuber/Pirat | 36.258 | 7,3 | **70,9 %** |
+
+Die Phasenkalibrierung desselben Modells auf den 20.000 Prüfpartien zeigt, wo der Kritiker
+schwach ist: Die Prüf-AUC liegt in den Zügen 1–24 bei **0,66**, in 25–49 bei 0,76, in 50–74
+bei 0,83 und ab Zug 75 bei 0,86. Aufbauentscheidungen werden also in der schwächsten Phase
+bewertet; der Räubervergleich trifft über das ganze Spiel verteilt auf stärkere Zustände.
+
+### A/B-Screening (5.000 Partien je Arm)
+
+Klassisch, vier Spieler, Seed 3.000.000, Modell m239-win, `--welten 4 --kandidaten 4`.
+
+| Arm | Siege | Quote | gegen Basis | McNemar | gegen Probe |
+|---|---:|---:|---:|---:|---:|
+| Probe | 1.244 / 4.996 | 24,90 % | — | — | — |
+| Basis (Siedlung/Stadt) | 1.263 / 4.996 | 25,29 % | — | — | +0,40 Pp (p = 0,47) |
+| + Aufbau | 1.436 / 4.995 | **28,75 %** | **+3,46 Pp** (+2,04 bis +4,89) | p = 2,2·10⁻⁶ | +3,84 Pp |
+| + Räuber | 1.330 / 4.996 | 26,62 % | +1,32 Pp (−0,18 bis +2,82) | p = 0,090 | +1,72 Pp (p = 0,027) |
+| + beide | 1.532 / 4.992 | **30,69 %** | **+5,39 Pp** (+3,72 bis +7,06) | p = 3,4·10⁻¹⁰ | +5,81 Pp |
+
+Der Aufbauvergleich bringt den größten Einzelgewinn; der Räubervergleich ist positiv, aber
+im Screening noch nicht signifikant. Zusammen erreichen sie rund 5,4 Prozentpunkte gegen
+die bisherige PIMC-Konfiguration. Die Kombination ist deutlich teurer (langsamste Partie
+43 s statt 26 s), weil je Partie rund sieben Räuberentscheidungen dazukommen.
+
+### Bestätigung (10.000 Partien je Arm)
+
+Derselbe Aufbau mit 10.000 Partien bestätigt das Screening:
+
+| Arm | Siege | Quote | gegen Basis | Gepaartes 95-%-CI | McNemar |
+|---|---:|---:|---:|---:|---:|
+| Basis (Siedlung/Stadt) | 2.577 / 9.994 | 25,79 % | — | — | — |
+| + Aufbau | 2.951 / 9.994 | **29,53 %** | **+3,74 Pp** | +2,74 bis +4,75 | p = 3,7·10⁻¹³ |
+| + Räuber | 2.718 / 9.995 | **27,19 %** | **+1,40 Pp** | +0,33 bis +2,47 | p = 0,011 |
+| + beide | 3.151 / 9.990 | **31,54 %** | **+5,76 Pp** | +4,56 bis +6,95 | p = 5,7·10⁻²¹ |
+
+Die Kombination liegt auch gegen die Einzelarme vorn: +2,03 Pp gegen Aufbau (p = 4,2·10⁻⁴)
+und +4,35 Pp gegen Räuber (p = 1,8·10⁻¹⁶). Beide Effekte bestätigen sich; der Aufbau bleibt
+der größte Einzelgewinn. Die Kombination ist der teuerste Arm (langsamste Partie 61 s, sechs
+Abbrüche am Zeitlimit). Der Basisarm erreicht mit 2.578 Siegen exakt den früheren 10k-Lauf
+des 239-win-Modells – die Erweiterung verändert den Basisarm also nicht.
+
+Wegen der sehr ungleichen Kosten der Arme lohnt sich bei Wiederholungen ein **serieller Lauf
+mit allen Kernen** statt paralleler Arme mit festen Job-Zahlen: Die leichten Arme sind
+früher fertig, ihre Kerne lägen parallel aber brach.

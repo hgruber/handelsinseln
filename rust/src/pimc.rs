@@ -1,8 +1,8 @@
 //! Wertgeführter Bot (PIMC-Lite) für die Arena.
 //!
-//! Der normale Strategie-Bot wählt wie gewohnt eine Aktion. Ist es ein Bau (Siedlung, Stadt,
-//! Straße oder Schiff), werden die Alternativen an anderen Plätzen mit dem Value-Net
-//! verglichen: Für jede Aktion werden mehrere plausible Welten aus dem öffentlichen
+//! Der normale Strategie-Bot wählt wie gewohnt eine Aktion. Ist es eine vergleichbare
+//! Entscheidung (Bau, Startaufstellung, Räuber/Pirat), werden die Alternativen mit dem
+//! Value-Net verglichen: Für jede Aktion werden mehrere plausible Welten aus dem öffentlichen
 //! Kartenwissen gezogen, die Aktion angewendet und die Partie bis zum nächsten Zugbeginn
 //! des Spielers weitergespielt. Bewertet wird dort mit dem Value-Net. Alle Ziele (`win`,
 //! `vp`, `rang`) sind so definiert, dass ein höherer Wert besser ist; der beste Kandidat gewinnt.
@@ -12,6 +12,7 @@
 //! kennt nur Zustände zu Zugbeginn. Ohne Value-Net oder mit weniger als zwei Kandidaten
 //! verhält sich der Bot wie der normale Strategie-Bot.
 
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use serde_json::Value;
@@ -50,7 +51,10 @@ impl Default for Konfig {
 pub struct Bauten(u8);
 
 impl Bauten {
+    /// Die vier Bauarten der Hauptphase (bisheriger Standard).
     pub const ALLE: Bauten = Bauten(0b1111);
+    const AUFBAU: u8 = 0b1_0000;
+    const RAEUBER: u8 = 0b10_0000;
 
     pub fn aus_text(s: &str) -> Result<Bauten, String> {
         let mut m = 0u8;
@@ -61,9 +65,11 @@ impl Bauten {
                 "stadt" => m |= 2,
                 "strasse" => m |= 4,
                 "schiff" => m |= 8,
+                "aufbau" => m |= Self::AUFBAU,
+                "raeuber" => m |= Self::RAEUBER,
                 other => {
                     return Err(format!(
-                        "--pimc-bauten: unbekannt {other} (siedlung, stadt, strasse, schiff)"
+                        "--pimc-bauten: unbekannt {other} (siedlung, stadt, strasse, schiff, aufbau, raeuber)"
                     ))
                 }
             }
@@ -80,9 +86,86 @@ impl Bauten {
             "build_city" => 2,
             "build_road" => 4,
             "build_ship" => 8,
+            "place_settlement" | "place_road" | "place_ship" => Self::AUFBAU,
+            "move_robber" | "move_pirate" => Self::RAEUBER,
             _ => 0,
         };
         bit != 0 && self.0 & bit != 0
+    }
+}
+
+/// Die vergleichbaren Entscheidungsarten für die Diagnose (Index = Zähler).
+pub const ARTEN: [&str; 6] = ["siedlung", "stadt", "strasse", "schiff", "aufbau", "raeuber"];
+
+fn art_index(typ: &str) -> Option<usize> {
+    match typ {
+        "build_settlement" => Some(0),
+        "build_city" => Some(1),
+        "build_road" => Some(2),
+        "build_ship" => Some(3),
+        "place_settlement" | "place_road" | "place_ship" => Some(4),
+        "move_robber" | "move_pirate" => Some(5),
+        _ => None,
+    }
+}
+
+/// Wie oft der Platzvergleich je Entscheidungsart zum Zug kam und den Bot übersteuerte.
+/// Zählt threadsicher über alle Partien eines Arena-Laufs.
+#[derive(Default)]
+pub struct Zaehler {
+    entscheidungen: [AtomicU64; 6],
+    uebersteuerungen: [AtomicU64; 6],
+}
+
+impl Zaehler {
+    fn erfasse(&self, typ: &str, uebersteuert: bool) {
+        if let Some(i) = art_index(typ) {
+            self.entscheidungen[i].fetch_add(1, Ordering::Relaxed);
+            if uebersteuert {
+                self.uebersteuerungen[i].fetch_add(1, Ordering::Relaxed);
+            }
+        }
+    }
+
+    pub fn als_json(&self) -> Value {
+        let arten: Vec<Value> = ARTEN
+            .iter()
+            .enumerate()
+            .map(|(i, art)| {
+                serde_json::json!({
+                    "art": art,
+                    "entscheidungen": self.entscheidungen[i].load(Ordering::Relaxed),
+                    "uebersteuerungen": self.uebersteuerungen[i].load(Ordering::Relaxed),
+                })
+            })
+            .collect();
+        serde_json::json!({ "arten": arten })
+    }
+
+    pub fn ausgeben(&self) {
+        let mut gesamt = 0u64;
+        let mut ueber = 0u64;
+        for i in 0..ARTEN.len() {
+            let e = self.entscheidungen[i].load(Ordering::Relaxed);
+            let u = self.uebersteuerungen[i].load(Ordering::Relaxed);
+            gesamt += e;
+            ueber += u;
+            if e > 0 {
+                println!(
+                    "PIMC {:<10} {:>8} Entscheidungen, {:>7} übersteuert ({:.1} %)",
+                    ARTEN[i],
+                    e,
+                    u,
+                    100.0 * u as f64 / e as f64
+                );
+            }
+        }
+        if gesamt > 0 {
+            println!(
+                "PIMC gesamt    {gesamt:>8} Entscheidungen, {ueber:>7} übersteuert ({:.1} %)",
+                100.0 * ueber as f64 / gesamt as f64
+            );
+        }
     }
 }
 
@@ -166,34 +249,74 @@ fn determinisiere(game: &Game, pid: usize, seed: u32) -> Game {
     g
 }
 
-/// Wie gut ist ein Bauplatz ohne Kenntnis verdeckter Hände? Dient nur der Auswahl der
+/// Wert eines Räuberfelds ohne Kenntnis verdeckter Hände: Erträge der eigenen Bauten
+/// negativ, die der Gegner gewichtet nach deren Siegpunkten.
+fn raeuber_wert(game: &Game, pid: usize, hex: &str) -> f64 {
+    let p = game.S.hexes.get(hex).map(|h| pips(h.n)).unwrap_or(0.0);
+    crate::geom::hex_corners(hex)
+        .iter()
+        .filter_map(|v| game.S.verts.get(v))
+        .filter(|b| b.p < game.S.players.len())
+        .map(|b| {
+            let mult = if b.k == "c" { 2.0 } else { 1.0 };
+            p * mult
+                * if b.p == pid {
+                    -1.0
+                } else {
+                    (game.vp(b.p) as f64 + 1.0) / 10.0
+                }
+        })
+        .sum()
+}
+
+/// Wert eines Piratenfelds: gegnerische Schiffe an den Kanten zählen, eigene negativ.
+fn pirat_wert(game: &Game, pid: usize, hex: &str) -> f64 {
+    crate::geom::hex_edges(hex)
+        .iter()
+        .filter_map(|e| game.S.edges.get(e))
+        .filter(|b| b.k == "s" && b.p < game.S.players.len())
+        .map(|b| {
+            if b.p == pid {
+                -3.0
+            } else {
+                2.0 * (game.vp(b.p) as f64 + 1.0)
+            }
+        })
+        .sum()
+}
+
+/// Wie gut ist ein Platz ohne Kenntnis verdeckter Hände? Dient nur der Auswahl der
 /// Kandidaten, nicht der Bewertung.
-fn platz_wert(game: &Game, ort: &str, typ: &str) -> f64 {
-    if typ == "build_settlement" || typ == "build_city" {
-        return crate::geom::vert_hexes(ort)
+fn platz_wert(game: &Game, pid: usize, ort: &str, typ: &str) -> f64 {
+    match typ {
+        "build_settlement" | "place_settlement" | "build_city" => crate::geom::vert_hexes(ort)
             .iter()
             .filter_map(|h| game.S.hexes.get(h))
             .map(|h| pips(h.n))
-            .sum();
+            .sum(),
+        "move_robber" => raeuber_wert(game, pid, ort),
+        "move_pirate" => pirat_wert(game, pid, ort),
+        _ => crate::geom::edge_verts(ort)
+            .iter()
+            .map(|v| {
+                crate::geom::vert_hexes(v)
+                    .iter()
+                    .filter_map(|h| game.S.hexes.get(h))
+                    .map(|h| pips(h.n))
+                    .fold(0.0, f64::max)
+            })
+            .fold(0.0, f64::max),
     }
-    crate::geom::edge_verts(ort)
-        .iter()
-        .map(|v| {
-            crate::geom::vert_hexes(v)
-                .iter()
-                .filter_map(|h| game.S.hexes.get(h))
-                .map(|h| pips(h.n))
-                .fold(0.0, f64::max)
-        })
-        .fold(0.0, f64::max)
 }
 
 fn feld_und_schluessel(typ: &str) -> Option<(&'static str, &'static str)> {
     match typ {
-        "build_settlement" => Some(("settlement", "v")),
+        "build_settlement" | "place_settlement" => Some(("settlement", "v")),
         "build_city" => Some(("city", "v")),
-        "build_road" => Some(("road", "e")),
-        "build_ship" => Some(("ship", "e")),
+        "build_road" | "place_road" => Some(("road", "e")),
+        "build_ship" | "place_ship" => Some(("ship", "e")),
+        "move_robber" => Some(("robber", "hex")),
+        "move_pirate" => Some(("pirate", "hex")),
         _ => None,
     }
 }
@@ -221,8 +344,8 @@ fn kandidaten(game: &mut Game, pid: usize, aktion: &Value, max: usize) -> Vec<Va
     let gewaehlt = aktion.get(schluessel).and_then(|x| x.as_str()).unwrap_or("");
     orte.retain(|x| x != gewaehlt);
     orte.sort_by(|a, b| {
-        platz_wert(game, b, &typ)
-            .partial_cmp(&platz_wert(game, a, &typ))
+        platz_wert(game, pid, b, &typ)
+            .partial_cmp(&platz_wert(game, pid, a, &typ))
             .unwrap_or(std::cmp::Ordering::Equal)
     });
     let mut out = vec![aktion.clone()];
@@ -342,6 +465,7 @@ pub fn zug(
     rnd: &Arc<Mutex<Rng>>,
     now: i64,
     konfig: &Konfig,
+    zaehler: &Zaehler,
 ) -> Result<bool, GameError> {
     let meine = params.get(pid).copied().unwrap_or(params[0]);
     if game.S.phase != "setup" && game.S.phase != "main" {
@@ -416,6 +540,7 @@ pub fn zug(
         true => &kandidaten[beste.1],
         false => &aktion,
     };
+    zaehler.erfasse(typ, beste.0.is_finite() && beste.1 != 0);
     game.act(pid, wahl)?;
     Ok(true)
 }
@@ -455,5 +580,14 @@ mod tests {
         assert!(!b.erlaubt("trade_offer"));
         assert!(Bauten::aus_text("quatsch").is_err());
         assert!(Bauten::aus_text("").is_err());
+        // Startaufstellung und Räuber sind eigene, abschaltbare Arten.
+        assert!(!b.erlaubt("place_settlement"));
+        assert!(!b.erlaubt("move_robber"));
+        let a = Bauten::aus_text("aufbau,raeuber").unwrap();
+        assert!(a.erlaubt("place_settlement"));
+        assert!(a.erlaubt("place_road"));
+        assert!(a.erlaubt("move_robber"));
+        assert!(a.erlaubt("move_pirate"));
+        assert!(!a.erlaubt("build_settlement"));
     }
 }

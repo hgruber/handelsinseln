@@ -188,6 +188,32 @@ def kennzahlen_ziel(ziel, games, y_ziel, p, y_win):
     return d
 
 
+def phasen_kennzahlen(ziel, turn, y_ziel, p, y_win):
+    """Prüf-Metriken je Viertel der Zugnummer (Früh-, Mittel-, Spätspiel)."""
+    turn = np.asarray(turn)
+    if len(turn) == 0:
+        return []
+    bins = np.digitize(turn, np.quantile(turn, [0.25, 0.5, 0.75]))
+    out = []
+    for b in range(4):
+        m = bins == b
+        if not m.any():
+            continue
+        d = {"von": int(turn[m].min()), "bis": int(turn[m].max()), "n": int(m.sum())}
+        if ziel == "win":
+            d["auc"] = auc_roc(y_ziel[m], p[m])
+            d["brier"] = float(((p[m] - y_ziel[m]) ** 2).mean())
+            d["basisrate"] = float(y_ziel[m].mean())
+        else:
+            d["mae"] = float(np.abs(p[m] - y_ziel[m]).mean())
+            d["spearman"] = spearman(y_ziel[m], p[m])
+            d["ziel"] = float(y_ziel[m].mean())
+        d["vorhersage"] = float(p[m].mean())
+        d["win_auc"] = auc_roc(y_win[m], p[m])
+        out.append(d)
+    return out
+
+
 def exportiere_json(model, mittel, streuung, hidden, ziel, pfad, probe_x, probe_p):
     """Modell als JSON für die Rust-Inferenz schreiben (Gewichte in PyTorch-Reihenfolge)."""
     sd = model.state_dict()
@@ -251,6 +277,7 @@ def main():
         print(f"Nutze {x.shape[1]} Merkmale")
     games = meta[:, 0].astype(np.int64)
     pids = meta[:, 1].astype(np.int64)
+    turn = meta[:, 2].astype(np.int64)
     y_win = meta[:, 3].astype(np.float32)
     y_vp = meta[:, 4].astype(np.float32)
     if args.ziel == "vp":
@@ -274,6 +301,7 @@ def main():
     yva = zielwerte[va]
     ywin_va = y_win[va]
     games_va = games[va]
+    turn_va = turn[va]
 
     hidden = [int(h) for h in args.hidden.split(",") if h.strip()]
     model = MLP(x.shape[1], hidden).to(geraet)
@@ -385,6 +413,7 @@ def main():
         "beste_pruef_metrik": float(beste),
         "training": kennzahlen_ziel(args.ziel, games[tr], zielwerte[tr], ptr, y_win[tr]),
         "pruefung": kennzahlen_ziel(args.ziel, games_va, yva, pva, ywin_va),
+        "pruefung_phasen": phasen_kennzahlen(args.ziel, turn_va, yva, pva, ywin_va),
         "verlauf": lauf,
     }
     if args.ziel == "win":
