@@ -55,6 +55,7 @@ impl Bauten {
     pub const ALLE: Bauten = Bauten(0b1111);
     const AUFBAU: u8 = 0b1_0000;
     const RAEUBER: u8 = 0b10_0000;
+    const STEHLEN: u8 = 0b100_0000;
 
     pub fn aus_text(s: &str) -> Result<Bauten, String> {
         let mut m = 0u8;
@@ -67,9 +68,10 @@ impl Bauten {
                 "schiff" => m |= 8,
                 "aufbau" => m |= Self::AUFBAU,
                 "raeuber" => m |= Self::RAEUBER,
+                "stehlen" => m |= Self::STEHLEN,
                 other => {
                     return Err(format!(
-                        "--pimc-bauten: unbekannt {other} (siedlung, stadt, strasse, schiff, aufbau, raeuber)"
+                        "--pimc-bauten: unbekannt {other} (siedlung, stadt, strasse, schiff, aufbau, raeuber, stehlen)"
                     ))
                 }
             }
@@ -88,6 +90,7 @@ impl Bauten {
             "build_ship" => 8,
             "place_settlement" | "place_road" | "place_ship" => Self::AUFBAU,
             "move_robber" | "move_pirate" => Self::RAEUBER,
+            "steal" => Self::STEHLEN,
             _ => 0,
         };
         bit != 0 && self.0 & bit != 0
@@ -95,7 +98,8 @@ impl Bauten {
 }
 
 /// Die vergleichbaren Entscheidungsarten für die Diagnose (Index = Zähler).
-pub const ARTEN: [&str; 6] = ["siedlung", "stadt", "strasse", "schiff", "aufbau", "raeuber"];
+pub const ARTEN: [&str; 7] =
+    ["siedlung", "stadt", "strasse", "schiff", "aufbau", "raeuber", "stehlen"];
 
 fn art_index(typ: &str) -> Option<usize> {
     match typ {
@@ -105,6 +109,7 @@ fn art_index(typ: &str) -> Option<usize> {
         "build_ship" => Some(3),
         "place_settlement" | "place_road" | "place_ship" => Some(4),
         "move_robber" | "move_pirate" => Some(5),
+        "steal" => Some(6),
         _ => None,
     }
 }
@@ -113,8 +118,8 @@ fn art_index(typ: &str) -> Option<usize> {
 /// Zählt threadsicher über alle Partien eines Arena-Laufs.
 #[derive(Default)]
 pub struct Zaehler {
-    entscheidungen: [AtomicU64; 6],
-    uebersteuerungen: [AtomicU64; 6],
+    entscheidungen: [AtomicU64; 7],
+    uebersteuerungen: [AtomicU64; 7],
 }
 
 impl Zaehler {
@@ -285,6 +290,15 @@ fn pirat_wert(game: &Game, pid: usize, hex: &str) -> f64 {
         .sum()
 }
 
+/// Wert eines Stehlziels aus dem öffentlichen Kartenwissen: erwartete Karten, gewichtet
+/// nach den Siegpunkten des Ziels (wer vorn liegt, dem schadet der Diebstahl mehr).
+fn stehl_wert(game: &Game, q: usize) -> f64 {
+    let w = game.S.wissen.hand.get(q).copied().unwrap_or([0.0; 5]);
+    let sum: f64 = w.iter().sum();
+    let n = if sum > 0.0 { sum } else { game.hand_size(q) as f64 };
+    n * (game.vp(q) as f64 + 1.0)
+}
+
 /// Wie gut ist ein Platz ohne Kenntnis verdeckter Hände? Dient nur der Auswahl der
 /// Kandidaten, nicht der Bewertung.
 fn platz_wert(game: &Game, pid: usize, ort: &str, typ: &str) -> f64 {
@@ -317,6 +331,7 @@ fn feld_und_schluessel(typ: &str) -> Option<(&'static str, &'static str)> {
         "build_ship" | "place_ship" => Some(("ship", "e")),
         "move_robber" => Some(("robber", "hex")),
         "move_pirate" => Some(("pirate", "hex")),
+        "steal" => Some(("steal", "target")),
         _ => None,
     }
 }
@@ -335,6 +350,30 @@ fn kandidaten(game: &mut Game, pid: usize, aktion: &Value, max: usize) -> Vec<Va
         None => return Vec::new(),
     };
     let v = game.view(Some(pid));
+    // Stehlziele sind Spielerindizes, keine Orts-Schlüssel.
+    if typ == "steal" {
+        let targets: Vec<u64> = v
+            .get("legal")
+            .and_then(|l| l.get("steal"))
+            .and_then(|a| a.as_array())
+            .map(|a| a.iter().filter_map(|x| x.as_u64()).collect())
+            .unwrap_or_default();
+        let gewaehlt = aktion.get("target").and_then(|x| x.as_u64());
+        let mut rest: Vec<u64> = targets.into_iter().filter(|t| Some(*t) != gewaehlt).collect();
+        rest.sort_by(|a, b| {
+            stehl_wert(game, *b as usize)
+                .partial_cmp(&stehl_wert(game, *a as usize))
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
+        let mut out = vec![aktion.clone()];
+        for t in rest.into_iter().take(max - 1) {
+            let mut a = serde_json::Map::new();
+            a.insert("type".into(), Value::from("steal"));
+            a.insert("target".into(), Value::from(t));
+            out.push(Value::Object(a));
+        }
+        return out;
+    }
     let mut orte: Vec<String> = v
         .get("legal")
         .and_then(|l| l.get(feld))
@@ -591,5 +630,8 @@ mod tests {
         assert!(a.erlaubt("move_robber"));
         assert!(a.erlaubt("move_pirate"));
         assert!(!a.erlaubt("build_settlement"));
+        assert!(!a.erlaubt("steal"));
+        let s = Bauten::aus_text("stehlen").unwrap();
+        assert!(s.erlaubt("steal"));
     }
 }

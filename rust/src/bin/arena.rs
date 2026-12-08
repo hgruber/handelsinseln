@@ -597,7 +597,7 @@ fn main() {
                 println!("--export schreibt je Zug eine Merkmalszeile mit Spielausgang als CSV (Value-Net).");
                 println!("--ergebnisse schreibt je beendeter Partie Seed und Sieger-Label als CSV (A/B-Auswertung).");
                 println!("--wert lädt ein Value-Net (JSON); Typ wert vergleicht damit Bauplätze über K Welten (--welten, --kandidaten).");
-                println!("--pimc-bauten begrenzt den Vergleich auf siedlung,stadt,strasse,schiff,aufbau,raeuber; --kandidaten 0 schaltet ihn ab.");
+                println!("--pimc-bauten begrenzt den Vergleich auf siedlung,stadt,strasse,schiff,aufbau,raeuber,stehlen; --kandidaten 0 schaltet ihn ab.");
                 return;
             }
             other => {

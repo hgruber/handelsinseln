@@ -65,6 +65,15 @@ Modell und Bericht liegen als `value-net.pt` und `value-net.json` neben dem Trai
 - `rang`: je Partie Rang aus `y_vp` (1 = bester, Gleichstand gemittelt), Ziel `n + 1 - Rang`,
   MSE, Frühstopp nach Prüf-Spearman; zusätzlich Rang-Treffer.
 
+Zusätzlich gibt es `--verlust paar`: Statt eines Punktziels wird ein **Ranking** trainiert.
+Jede Zeile wird mit der nächsten Zeile einer anderen Spieler-ID derselben Partie gepaart
+(zeitlich nah, nach Zugnummer); die Präferenz kommt aus dem End-Siegpunktestand. Der Verlust
+ist Bradley-Terry (`-log sigmoid(s_besser - s_schlechter)`), Ausgabe roh (`ziel = rang`).
+Frühstopp nach Paar-Genauigkeit; der Bericht nennt zusätzlich Spearman und Rang-Treffer je
+Partie. Nach dem Training wird die Ausgabe linear auf die Skala des Rangziels (1..n)
+kalibriert, damit sie zum Endwert im PIMC passt; die Steigung und der Achsenabschnitt stehen
+im Bericht, `ziel_mittel` ist der mittlere kalibrierte Wert.
+
 Die Sieg-AUC wird bei allen Zielen als Referenz mitgeschrieben. `--merkmale 183` beschränkt
 das Training auf den Grundblock, damit sich ein Vergleichsmodell auf denselben Partien
 trainieren lässt. `--export-json` legt `ziel` und den Mittelwert des Trainingsziels
@@ -106,11 +115,11 @@ zurück, zählt bei `win` der neutrale Wert 0,5, bei `vp`/`rang` der Trainingsmi
 `ziel_mittel` – sonst läge der Abbruch außerhalb der Zielskala. `--kandidaten` begrenzt die Zahl der verglichenen
 Plätze (der Zug des Strategie-Bots ist immer dabei), `--pimc-aktionen` die Aktionen je Rollout.
 `--pimc-bauten` schränkt den Vergleich auf Entscheidungsarten ein (`siedlung,stadt,strasse,
-schiff,aufbau,raeuber`); `--kandidaten 0` schaltet ihn ganz ab, dann führt der Typ `wert` nur
-den normalen Bot-Zug aus. `aufbau` vergleicht die Plätze der Startaufstellung
+schiff,aufbau,raeuber,stehlen`); `--kandidaten 0` schaltet ihn ganz ab, dann führt der Typ
+`wert` nur den normalen Bot-Zug aus. `aufbau` vergleicht die Plätze der Startaufstellung
 (`place_settlement`, `place_road`, `place_ship`), `raeuber` die Felder von Räuber und Pirat
-(`move_robber`, `move_pirate`). Beide sind abschaltbar und nicht im bisherigen Standard
-enthalten. `--json` meldet unter `pimc` je Art, wie oft der Vergleich entschieden und den
+(`move_robber`, `move_pirate`), `stehlen` das Ziel nach dem Räuberversatz (`steal`). Alle sind
+abschaltbar und nicht im bisherigen Standard enthalten. `--json` meldet unter `pimc` je Art, wie oft der Vergleich entschieden und den
 Bot-Zug übersteuert hat.
 Mit den Standardwerten (4 Welten, 6 Kandidaten) kostet eine Partie auf vier Kernen rund sechs
 Sekunden; für einen ersten A/B sind `--welten 2 --kandidaten 4` etwa dreimal schneller.

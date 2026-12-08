@@ -10,8 +10,10 @@ Aufruf (auf dem Threadripper mit der PyTorch-Umgebung):
   /tmp/venv-bot/bin/python scripts/value_net.py --csv value.csv --out value-net
 
 Ziele: `--ziel win` (Standard, BCE, Sigmoid), `vp` (Siegpunkte, MSE, Rohwert) oder
-`rang` (`n + 1 - Rang` je Partie, MSE, Rohwert). `--merkmale 183` trainiert nur auf
-dem Grundblock, sonst werden alle Spalten verwendet.
+`rang` (`n + 1 - Rang` je Partie, MSE, Rohwert). `--verlust paar` trainiert stattdessen
+ein Ranking aus zeitlich benachbarten Zeilen verschiedener Spieler derselben Partie
+(Bradley-Terry, Ausgabe roh). `--merkmale 183` trainiert nur auf dem Grundblock, sonst
+werden alle Spalten verwendet.
 
 Für die Rust-Inferenz (Arena-Typ `wert`):
   ... --export-json value-net-rust.json
@@ -25,6 +27,7 @@ import time
 
 import numpy as np
 import torch
+import torch.nn.functional as F
 from torch import nn
 
 
@@ -214,6 +217,82 @@ def phasen_kennzahlen(ziel, turn, y_ziel, p, y_win):
     return out
 
 
+def paar_indizes(games, pids, turn, vp):
+    """Paare für den Ranking-Verlust.
+
+    Jede Zeile wird mit der nächsten Zeile einer **anderen Spieler-ID** derselben Partie
+    gepaart (nach Zugnummer sortiert). So liegen die verglichenen Zustände zeitlich nah und
+    die Präferenz kommt aus dem End-Siegpunktestand. `lab` ist 1, wenn die erste Zeile
+    besser ist, sonst -1; Gleichstände entfallen.
+    """
+    games = np.asarray(games, dtype=np.int64)
+    pids = np.asarray(pids, dtype=np.int64)
+    turn = np.asarray(turn, dtype=np.int64)
+    vp = np.asarray(vp, dtype=np.float64)
+    order = np.lexsort((turn, games))
+    gs = games[order]
+    starts = np.flatnonzero(np.r_[True, gs[1:] != gs[:-1]])
+    ends = np.r_[starts[1:], len(gs)]
+    ia, ib, lab = [], [], []
+    for s, e in zip(starts, ends):
+        rows = order[s:e]
+        for k in range(len(rows)):
+            r = rows[k]
+            for k2 in range(k + 1, len(rows)):
+                j = rows[k2]
+                if pids[j] == pids[r]:
+                    continue
+                if vp[r] > vp[j]:
+                    ia.append(r)
+                    ib.append(j)
+                    lab.append(1.0)
+                elif vp[r] < vp[j]:
+                    ia.append(r)
+                    ib.append(j)
+                    lab.append(-1.0)
+                break
+    return (np.asarray(ia, dtype=np.int64),
+            np.asarray(ib, dtype=np.int64),
+            np.asarray(lab, dtype=np.float32))
+
+
+def kennzahlen_paare(games, pids, vp, scores, ia, ib, lab):
+    """Paar-Genauigkeit sowie Rangkorrelation und Treffer je Partie (Positionen)."""
+    d = scores[ia] - scores[ib]
+    genau = float(((d * lab) > 0).mean()) if len(lab) else 0.0
+    _, inv = np.unique(np.stack([games, pids], axis=1), axis=0, return_inverse=True)
+    npair = int(inv.max()) + 1 if len(inv) else 0
+    summe = np.bincount(inv, weights=scores, minlength=npair)
+    anzahl = np.bincount(inv, minlength=npair)
+    mittel = summe / np.maximum(anzahl, 1)
+    pair_vp = np.zeros(npair)
+    pair_vp[inv] = vp
+    pair_game = np.zeros(npair, dtype=np.int64)
+    pair_game[inv] = games
+    idx = np.argsort(pair_game, kind="mergesort")
+    gs = pair_game[idx]
+    starts = np.flatnonzero(np.r_[True, gs[1:] != gs[:-1]])
+    ends = np.r_[starts[1:], len(gs)]
+    rho, treffer, partien = [], 0, 0
+    for s, e in zip(starts, ends):
+        ii = idx[s:e]
+        if len(ii) < 2:
+            continue
+        y = pair_vp[ii]
+        p = mittel[ii]
+        rho.append(spearman(y, p))
+        partien += 1
+        if ((y >= y.max() - 1e-9) & (p >= p.max() - 1e-12)).any():
+            treffer += 1
+    return {
+        "n": int(len(scores)),
+        "paare": int(len(lab)),
+        "paar_genauigkeit": genau,
+        "spearman": float(np.mean(rho)) if rho else 0.0,
+        "rang_treffer": float(treffer / partien) if partien else 0.0,
+    }
+
+
 def exportiere_json(model, mittel, streuung, hidden, ziel, ziel_mittel, pfad, probe_x, probe_p):
     """Modell als JSON für die Rust-Inferenz schreiben (Gewichte in PyTorch-Reihenfolge)."""
     sd = model.state_dict()
@@ -243,6 +322,131 @@ def exportiere_json(model, mittel, streuung, hidden, ziel, ziel_mittel, pfad, pr
     print(f"Rust-Modell: {pfad} ({len(layers)} Schichten, {len(probe_x)} Prüfzeilen)")
 
 
+def trainiere_paar(args, games, pids, turn, y_vp, x, tr, va, nspiele, npruef,
+                   mittel, streuung, xtr, xva, geraet):
+    """Ranking-Modell: paarweise Präferenzen aus dem End-Siegpunktestand."""
+    ia, ib, lab = paar_indizes(games, pids, turn, y_vp)
+    trp, vap = tr[ia], va[ia]
+    ia_tr, ib_tr, lab_tr = ia[trp], ib[trp], lab[trp]
+    ia_va_raw, ib_va_raw, lab_va = ia[vap], ib[vap], lab[vap]
+    pos_tr = np.full(len(games), -1, dtype=np.int64)
+    pos_tr[tr] = np.arange(int(tr.sum()))
+    pos_va = np.full(len(games), -1, dtype=np.int64)
+    pos_va[va] = np.arange(int(va.sum()))
+    ia_tr_p, ib_tr_p = pos_tr[ia_tr], pos_tr[ib_tr]
+    ia_va_p, ib_va_p = pos_va[ia_va_raw], pos_va[ib_va_raw]
+    print(f"Ranking-Paare: Training {len(ia_tr):,}, Prüfung {len(ia_va_p):,}")
+
+    hidden = [int(h) for h in args.hidden.split(",") if h.strip()]
+    model = MLP(x.shape[1], hidden).to(geraet)
+    opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
+    beste, beste_epoche, ohne, lauf = -1.0, 0, 0, []
+    n = len(ia_tr_p)
+    for epoche in range(1, args.epochs + 1):
+        model.train()
+        perm = torch.randperm(n)
+        summe = 0.0
+        for i in range(0, n, args.batch):
+            idx = perm[i:i + args.batch]
+            a = torch.from_numpy(ia_tr_p[idx])
+            b = torch.from_numpy(ib_tr_p[idx])
+            l = torch.from_numpy(lab_tr[idx]).to(geraet)
+            opt.zero_grad()
+            sa = model(xtr[a].to(geraet))
+            sb = model(xtr[b].to(geraet))
+            loss = -F.logsigmoid((sa - sb) * l).mean()
+            loss.backward()
+            opt.step()
+            summe += float(loss) * len(idx)
+        model.eval()
+        with torch.no_grad():
+            sva = model(xva.to(geraet)).cpu().numpy()
+        met = kennzahlen_paare(games[va], pids[va], y_vp[va], sva, ia_va_p, ib_va_p, lab_va)
+        lauf.append({"epoche": epoche, "verlust": summe / n, **met})
+        print(f"Epoche {epoche:3d}: Verlust {summe/n:.4f}, Paar-Genauigkeit "
+              f"{met['paar_genauigkeit']:.4f}, Spearman {met['spearman']:.4f}, "
+              f"Rang-Treffer {met['rang_treffer']:.3f}")
+        if met["paar_genauigkeit"] > beste + 1e-6:
+            beste = met["paar_genauigkeit"]
+            beste_epoche = epoche
+            ohne = 0
+            os.makedirs(os.path.dirname(args.out) or ".", exist_ok=True)
+            torch.save({
+                "state": model.state_dict(),
+                "mean": mittel.tolist(),
+                "std": streuung.tolist(),
+                "hidden": hidden,
+                "features": int(x.shape[1]),
+                "ziel": "rang",
+            }, args.out + ".pt")
+        else:
+            ohne += 1
+            if ohne >= args.geduld:
+                print(f"Keine Verbesserung seit {ohne} Epochen, Ende.")
+                break
+
+    stand = torch.load(args.out + ".pt", map_location=geraet, weights_only=False)
+    model.load_state_dict(stand["state"])
+    model.eval()
+    with torch.no_grad():
+        roh_tr = model(xtr.to(geraet)).cpu().numpy()
+    # Der paarweise Verlust legt nur die Reihenfolge fest; die Ausgabe wird linear auf die
+    # Skala des Rangziels (1..n) kalibriert, damit sie zum Endwert im PIMC passt.
+    rang = rang_ziel(games, pids, y_vp).astype(np.float64)
+    a, b = np.polyfit(roh_tr, rang[tr], 1)
+    if not np.isfinite(a) or a <= 1e-9:
+        a, b = 1.0, 0.0
+    with torch.no_grad():
+        letzte = model.net[-1]
+        letzte.weight.mul_(float(a))
+        letzte.bias.mul_(float(a)).add_(float(b))
+    stand["state"] = model.state_dict()
+    stand["kalibrierung"] = [float(a), float(b)]
+    torch.save(stand, args.out + ".pt")
+    with torch.no_grad():
+        ptr = model(xtr.to(geraet)).cpu().numpy()
+        pva = model(xva.to(geraet)).cpu().numpy()
+    ziel_mittel = float(ptr.mean())
+    if args.export_json:
+        idx = np.where(va)[0][: max(0, args.probe)]
+        probe_x = x[idx]
+        if len(idx):
+            px = torch.from_numpy(((probe_x - mittel) / streuung).astype(np.float32)).to(geraet)
+            with torch.no_grad():
+                probe_p = model(px).cpu().numpy()
+        else:
+            probe_p = np.zeros(0)
+        exportiere_json(model, mittel, streuung, hidden, "rang", ziel_mittel,
+                        args.export_json, probe_x, probe_p)
+    bericht = {
+        "csv": args.csv,
+        "geraet": str(geraet),
+        "features": int(x.shape[1]),
+        "hidden": hidden,
+        "ziel": "rang",
+        "verlust": "paar",
+        "kalibrierung": [float(a), float(b)],
+        "ziel_mittel": ziel_mittel,
+        "partien": nspiele,
+        "pruefpartien": npruef,
+        "zeilen_training": int(tr.sum()),
+        "zeilen_pruefung": int(va.sum()),
+        "beste_epoche": beste_epoche,
+        "beste_pruef_metrik": float(beste),
+        "training": kennzahlen_paare(
+            games[tr], pids[tr], y_vp[tr], ptr, ia_tr_p, ib_tr_p, lab_tr),
+        "pruefung": kennzahlen_paare(
+            games[va], pids[va], y_vp[va], pva, ia_va_p, ib_va_p, lab_va),
+        "verlauf": lauf,
+    }
+    with open(args.out + ".json", "w", encoding="utf-8") as f:
+        json.dump(bericht, f, indent=2, ensure_ascii=False)
+    print(json.dumps({k: bericht[k] for k in
+                      ("ziel", "verlust", "beste_epoche", "beste_pruef_metrik", "pruefung")},
+                     indent=2, ensure_ascii=False))
+    print(f"Modell: {args.out}.pt, Bericht: {args.out}.json")
+
+
 def main():
     ap = argparse.ArgumentParser(description="Value-Net auf Arena-Partien trainieren")
     ap.add_argument("--csv", required=True)
@@ -251,6 +455,9 @@ def main():
         "--ziel", choices=("win", "vp", "rang"), default="win",
         help="Ziel: Sieg (BCE), Siegpunkte (MSE) oder Rang (MSE, n+1-Rang)",
     )
+    ap.add_argument("--verlust", choices=("punkt", "paar"), default="punkt",
+                    help="punkt: Zielwert je Zeile; paar: paarweises Ranking "
+                         "(Präferenz aus den End-Siegpunkten)")
     ap.add_argument("--merkmale", type=int, default=0,
                     help="nur die ersten N Merkmale nutzen (0 = alle, 183 = ohne Strategieblock)")
     ap.add_argument("--epochs", type=int, default=30)
@@ -281,16 +488,11 @@ def main():
     turn = meta[:, 2].astype(np.int64)
     y_win = meta[:, 3].astype(np.float32)
     y_vp = meta[:, 4].astype(np.float32)
-    if args.ziel == "vp":
-        zielwerte = y_vp
-    elif args.ziel == "rang":
-        zielwerte = rang_ziel(games, pids, y_vp).astype(np.float32)
-    else:
-        zielwerte = y_win
     tr, va, nspiele, npruef = aufteilung(games, args.val, args.seed)
     if not tr.any() or not va.any():
         raise SystemExit("zu wenige Partien für Training und Prüfung")
-    print(f"Ziel: {args.ziel}, Partien: {nspiele} (Prüfung {npruef}), "
+    zielname = "rang (paarweise)" if args.verlust == "paar" else args.ziel
+    print(f"Ziel: {zielname}, Partien: {nspiele} (Prüfung {npruef}), "
           f"Zeilen: Training {tr.sum():,}, Prüfung {va.sum():,}")
 
     mittel = x[tr].mean(axis=0)
@@ -298,6 +500,16 @@ def main():
     streuung[streuung < 1e-6] = 1.0
     xtr = torch.from_numpy(((x[tr] - mittel) / streuung).astype(np.float32))
     xva = torch.from_numpy(((x[va] - mittel) / streuung).astype(np.float32))
+    if args.verlust == "paar":
+        trainiere_paar(args, games, pids, turn, y_vp, x, tr, va, nspiele, npruef,
+                       mittel, streuung, xtr, xva, geraet)
+        return
+    if args.ziel == "vp":
+        zielwerte = y_vp
+    elif args.ziel == "rang":
+        zielwerte = rang_ziel(games, pids, y_vp).astype(np.float32)
+    else:
+        zielwerte = y_win
     ytr = torch.from_numpy(zielwerte[tr])
     yva = zielwerte[va]
     ziel_mittel = float(zielwerte[tr].mean())
