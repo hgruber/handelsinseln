@@ -406,6 +406,19 @@ der größte Einzelgewinn. Die Kombination ist der teuerste Arm (langsamste Part
 Abbrüche am Zeitlimit). Der Basisarm erreicht mit 2.578 Siegen exakt den früheren 10k-Lauf
 des 239-win-Modells – die Erweiterung verändert den Basisarm also nicht.
 
+### Stehlen-Ziel (10.000 Partien)
+
+Zusätzlich zum Stehlen-Ziel, sonst derselbe Aufbau:
+
+| Arm | Siege | Quote | Differenz | Gepaartes 95-%-CI | McNemar |
+|---|---:|---:|---:|---:|---:|
+| ohne Stehlen | 3.152 / 9.991 | 31,55 % | — | — | — |
+| mit Stehlen | 3.239 / 9.991 | **32,42 %** | **+0,87 Pp** | −0,10 bis +1,84 | p = 0,081 |
+
+Rund 4,15 Stehlentscheidungen je Partie, 47 % davon übersteuert der Vergleich. Der Effekt ist
+positiv, aber nicht signifikant; das Stehlen-Ziel bleibt opt-in und ist **nicht** Teil der
+See-Varianten-Konfiguration.
+
 Wegen der sehr ungleichen Kosten der Arme lohnt sich bei Wiederholungen ein **serieller Lauf
 mit allen Kernen** statt paralleler Arme mit festen Job-Zahlen: Die leichten Arme sind
 früher fertig, ihre Kerne lägen parallel aber brach.
