@@ -169,9 +169,11 @@ Der Plan ist abgeschlossen. Offen bleibt außerhalb dieses Plans:
 - **Standard für die See-Varianten:** `aufbau,raeuber` sind bestätigt; die Konfiguration
   sollte in künftigen Läufen beide enthalten. In Nebel +7,42 Pp (p = 2,4·10⁻¹⁷) und in
   Inseln +5,84 Pp (p = 2,8·10⁻¹¹) gegen die Basis, je 5.000 Partien mit eigenem Modell.
-- **Live-Einbettung des Wert-Bots:** Die Inferenz ist mit dem JSON lauffähig, der
-  wertgeführte Bot existiert aber nur in der Arena. Vor einer Einbettung in den Server
-  müsste die Rechenzeit je Zug begrenzt werden.
+- **Live-Einbettung des Wert-Bots:** verworfen (Dezember 2026). Die Suche ist für den
+  Container zu teuer, besonders auf dem Raspberry Pi; der Bot-Takt hält zudem den
+  Server-Mutex. Die Bot-Stufen bleiben unverändert (leicht 35 %, mittel 10 %, stark 0 %).
+  Ziel bleibt ein starker Bot mit **billiger Inferenz**; dafür braucht es einen neuen
+  Ansatz (z. B. Ranking-Destillation statt MSE), Zeitrahmen Wochen.
 - **Distillation der Suche:** Beide Formen sind gescheitert – einfach (Merkmale nach der
   Aktion) 25,05 %, Q(s,a) mit Aktionsmerkmalen 21,76 %, jeweils gegen PIMC 31,54 %. Der
   Ansatz wird nicht weiterverfolgt; die Suche bleibt die Stärkequelle.

@@ -551,6 +551,8 @@ als die erste Fassung (25,05 %) und schlechter als den Strategie-Bot (rund 25 %)
 
 **Fazit:** Die Distillation ist in beiden Formen gescheitert. Das Netz nutzt die
 Aktionsmerkmale offenbar als Abkürzung, statt den Zustandswert zu schätzen; der fehlende
-Lookahead bleibt. Der Ansatz wird nicht weiterverfolgt; die Suche bleibt die Stärkequelle.
-Für den Live-Server bleibt der pragmatische Weg, die Suche mit zwei Welten zu fahren
-(siehe Kosten) oder sie ganz wegzulassen.
+Lookahead bleibt. Die Suche bleibt die Stärkequelle, wird aber **nicht live eingebettet**
+(Dezember 2026): Sie ist für den Container zu teuer, besonders auf dem Raspberry Pi, und
+der Bot-Takt hält den Server-Mutex. Die Bot-Stufen bleiben unverändert. Ziel ist ein
+starker Bot mit billiger Inferenz; dafür braucht es einen neuen Ansatz, nicht die Suche
+live.
