@@ -231,6 +231,18 @@ frühere Destillation verglich nur die Orte der Bot-Aktion und erreichte damit r
 **Folge:** Die Destillation ist für die Aktionsart-Wahl tot. Für die Ortswahl innerhalb der
 Bot-Aktion bleibt sie der einzige funktionierende Fall (rund 25 %, nicht besser als der
 Bot). Der Live-Bot bleibt heuristisch; die Suche bleibt die Stärkequelle.
+
+### Direkt nur Bot-Aktion (Dezember 2026)
+
+Auch die Ortswahl innerhalb der Bot-Aktion ist mit dem Q-Modell nicht zu halten: 24/199 =
+12,1 % gegen Arm A (25,1 %, −13,07 Pp, McNemar p = 0,0022) und 13,1 % gegen Arm D (22,5 %,
+−9,38 Pp, p = 0,0275). Es gibt keine Abbrüche (200 beendet), die Inferenz ist also billig,
+aber die Qualität reicht nicht.
+
+**Fazit der Destillation:** Alle Formen scheitern mit dem 183er-Lehrer und 2 Welten. Das
+frühere Ergebnis (25,05 %) nutzte das stärkere m239-win-Modell und 4 Welten; ohne diesen
+Lehrer bleibt die Destillation deutlich unter dem Bot. Die Suche bleibt die Stärkequelle.
+Billige Inferenz durch Destillation ist mit den vorhandenen Merkmalen nicht zu erreichen.
 Mit den Standardwerten (4 Welten, 6 Kandidaten) kostet eine Partie auf vier Kernen rund sechs
 Sekunden; für einen ersten A/B sind `--welten 2 --kandidaten 4` etwa dreimal schneller.
 
