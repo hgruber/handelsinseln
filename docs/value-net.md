@@ -585,7 +585,10 @@ Forward-Pass je Kandidat. Das Werkzeug ist vorhanden; die Auswertung steht noch 
 - `arena --direkt` bewertet die Kandidaten ohne Rollouts: Aktion ausführen, Merkmale
   berechnen, Netz anwenden, höchster Wert gewinnt. `--welten` wird dabei ignoriert.
   `--direkt-bauten` beschränkt das auf Siedlung, Stadt, Straße und Schiff; Aufbau, Räuber,
-  Stehlen und Karte bleiben bei den Rollouts (Hybrid).
+  Stehlen und Karte bleiben bei den Rollouts (Hybrid). Dafür lädt `--wert-bau` das
+  Q-Modell für die Bauentscheidungen, `--wert` bleibt das Zustandsmodell für die Rollouts;
+  ein Q-Modell mit Aktionsmerkmalen ist für den Rollout nicht geeignet, weil dort die
+  Aktion fehlt.
 - `scripts/value_net.py --ziel pimc` trainiert auf den Suchwert (MSE, Rohwert, Frühstopp
   nach Spearman). Das Modell-JSON trägt `ziel = pimc`; die Rust-Inferenz gibt den Rohwert
   zurück, ältere Modelle bleiben gültig.

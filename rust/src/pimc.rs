@@ -704,7 +704,13 @@ fn zustand_anzahl(q_merkmale: usize) -> usize {
 
 /// Merkmale nach der Aktion auf dem echten Spiel plus Aktionsmerkmale. Das ist die
 /// Eingabe für den direkten Modus und die Distillation: ein Forward-Pass statt Rollouts.
-fn direkt_merkmale(game: &Game, pid: usize, aktion: &Value, zustand: usize) -> Option<Vec<f64>> {
+fn direkt_merkmale(
+    game: &Game,
+    pid: usize,
+    aktion: &Value,
+    zustand: usize,
+    mit_aktion: bool,
+) -> Option<Vec<f64>> {
     let mut probe = game.clone();
     probe.lens = None;
     probe.len_key = None;
@@ -714,7 +720,9 @@ fn direkt_merkmale(game: &Game, pid: usize, aktion: &Value, zustand: usize) -> O
     probe.wissen_vorbereiten();
     let vv = probe.view(Some(pid));
     let mut f = merkmale(&probe, &vv, pid, zustand);
-    f.extend(aktion_merkmale(aktion));
+    if mit_aktion {
+        f.extend(aktion_merkmale(aktion));
+    }
     Some(f)
 }
 
@@ -746,6 +754,7 @@ pub fn zug(
     pid: usize,
     params: &[&BotParams],
     net: &Netz,
+    net_bau: Option<&Netz>,
     rnd: &Arc<Mutex<Rng>>,
     now: i64,
     konfig: &Konfig,
@@ -834,14 +843,23 @@ pub fn zug(
                 ));
         // Für den direkten Modus und den Distillations-Export werden die Merkmale nach der
         // Aktion auf dem echten Spiel berechnet; der PIMC-Wert kommt aus den Welten.
-        let zustand = if k_direkt { zustand_anzahl(net.features) } else { net.features };
+        // Im Hybrid ist `net` das Zustandsmodell für die Rollouts, `net_bau` das Q-Modell
+        // für die direkten Bauentscheidungen. Ein Q-Modell liefert im Rollout zu viele
+        // Merkmale, deshalb bleiben die Netze getrennt.
+        let bewertung = if k_direkt { net_bau.unwrap_or(net) } else { net };
+        let zustand = if k_direkt {
+            zustand_anzahl(bewertung.features)
+        } else {
+            net.features
+        };
+        let mit_aktion = sammler.is_some() || bewertung.features > zustand;
         let direkt = if k_direkt || sammler.is_some() {
-            direkt_merkmale(game, pid, k, zustand)
+            direkt_merkmale(game, pid, k, zustand, mit_aktion)
         } else {
             None
         };
         let w = if k_direkt {
-            direkt.as_ref().map(|f| net.wert(f))
+            direkt.as_ref().map(|f| bewertung.wert(f))
         } else {
             // Gleiche Welten für alle Kandidaten (Common Random Numbers), damit der
             // Vergleich nicht am Zufall der Stichprobe hängt.

@@ -362,6 +362,7 @@ fn partie(
     export: Option<&Arc<Mutex<Export>>>,
     export_pimc: Option<&Arc<Mutex<PimcExport>>>,
     wert: Option<&Arc<Netz>>,
+    wert_bau: Option<&Arc<Netz>>,
     konfig: &Konfig,
     zaehler: &pimc::Zaehler,
 ) -> Result<Ergebnis, String> {
@@ -436,6 +437,7 @@ fn partie(
                         pid,
                         &params_all,
                         wert.unwrap(),
+                        wert_bau.map(|n| n.as_ref()),
                         &rnd,
                         now,
                         konfig,
@@ -574,6 +576,7 @@ fn main() {
     let mut export_pimc_pfad: Option<String> = None;
     let mut ergebnisse_pfad: Option<String> = None;
     let mut wert_pfad: Option<String> = None;
+    let mut wert_bau_pfad: Option<String> = None;
     let mut direkt = false;
     let mut direkt_bauten = false;
     let mut pimc_alle = false;
@@ -633,6 +636,7 @@ fn main() {
             "--export-pimc" => export_pimc_pfad = Some(wert(i)),
             "--ergebnisse" => ergebnisse_pfad = Some(wert(i)),
             "--wert" => wert_pfad = Some(wert(i)),
+            "--wert-bau" => wert_bau_pfad = Some(wert(i)),
             "--welten" => welten = wert(i).parse().expect("--welten: Zahl erwartet"),
             "--kandidaten" => kandidaten = wert(i).parse().expect("--kandidaten: Zahl erwartet"),
             "--pimc-aktionen" => pimc_aktionen = wert(i).parse().expect("--pimc-aktionen: Zahl erwartet"),
@@ -651,7 +655,7 @@ fn main() {
             }
             "-h" | "--help" => {
                 println!(
-                    "Aufruf: arena [--partien N] [--seed S] [--spieler a,b,c] [--regeln JSON] [--jobs N] [--zeitlimit SEK] [--json] [--export DATEI] [--export-pimc DATEI] [--direkt] [--direkt-bauten] [--pimc-alle] [--pimc-alle-ohne LISTE] [--wissen] [--wert DATEI] [--welten K] [--kandidaten N] [--pimc-aktionen N] [--pimc-bauten LISTE] [--params-dump]"
+                    "Aufruf: arena [--partien N] [--seed S] [--spieler a,b,c] [--regeln JSON] [--jobs N] [--zeitlimit SEK] [--json] [--export DATEI] [--export-pimc DATEI] [--direkt] [--direkt-bauten] [--wert-bau DATEI] [--pimc-alle] [--pimc-alle-ohne LISTE] [--wissen] [--wert DATEI] [--welten K] [--kandidaten N] [--pimc-aktionen N] [--pimc-bauten LISTE] [--params-dump]"
                 );
                 println!("Typen: baumeister, haendler, ritter, wert, test, auto; Stärke je Platz mit typ/stufe (leicht, mittel, stark).");
                 println!("Parameter je Platz mit typ@datei.json (z. B. ritter@champion.json); --params-dump gibt die Standardwerte aus.");
@@ -661,7 +665,7 @@ fn main() {
                 println!("--export schreibt je Zug eine Merkmalszeile mit Spielausgang als CSV (Value-Net).");
                 println!("--export-pimc schreibt je PIMC-Entscheidung und Kandidat Merkmale und Suchwert (Distillation).");
                 println!("--direkt bewertet die Kandidaten ohne Rollouts direkt mit dem Netz (Distillation).");
-                println!("--direkt-bauten bewertet nur Bauentscheidungen direkt, die übrigen Arten weiter über Rollouts (Hybrid).");
+                println!("--direkt-bauten bewertet nur Bauentscheidungen direkt, die übrigen Arten weiter über Rollouts (Hybrid); --wert-bau lädt dafür das Q-Modell, --wert das Zustandsmodell für die Rollouts.");
                 println!("--ergebnisse schreibt je beendeter Partie Seed und Sieger-Label als CSV (A/B-Auswertung).");
                 println!("--wert lädt ein Value-Net (JSON); Typ wert vergleicht damit Bauplätze über K Welten (--welten, --kandidaten).");
                 println!("--pimc-bauten begrenzt den Vergleich auf siedlung,stadt,strasse,schiff,aufbau,raeuber,stehlen; --kandidaten 0 schaltet ihn ab.");
@@ -686,6 +690,12 @@ fn main() {
         std::process::exit(2);
     }
     let netz: Option<Arc<Netz>> = wert_pfad.map(|p| {
+        Arc::new(Netz::aus_datei(&p).unwrap_or_else(|e| {
+            eprintln!("{e}");
+            std::process::exit(2)
+        }))
+    });
+    let netz_bau: Option<Arc<Netz>> = wert_bau_pfad.map(|p| {
         Arc::new(Netz::aus_datei(&p).unwrap_or_else(|e| {
             eprintln!("{e}");
             std::process::exit(2)
@@ -730,13 +740,14 @@ fn main() {
     let zaehler = Arc::new(pimc::Zaehler::default());
     let laeufe: Vec<_> = (0..jobs)
         .map(|_| {
-            let (basis, regeln, naechste, export, export_pimc, netz, konfig, zaehler) = (
+            let (basis, regeln, naechste, export, export_pimc, netz, netz_bau, konfig, zaehler) = (
                 basis.clone(),
                 regeln.clone(),
                 naechste.clone(),
                 export.clone(),
                 export_pimc.clone(),
                 netz.clone(),
+                netz_bau.clone(),
                 konfig.clone(),
                 zaehler.clone(),
             );
@@ -766,6 +777,7 @@ fn main() {
                             export.as_ref(),
                             export_pimc.as_ref(),
                             netz.as_ref(),
+                            netz_bau.as_ref(),
                             &konfig,
                             &zaehler,
                         ),
