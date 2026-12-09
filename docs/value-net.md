@@ -130,6 +130,23 @@ Schiffbewegung, Übernahme, Handel und das Ausspielen von Entwicklungskarten sin
 enthalten. Der volle Regelraum übersteuert den Bot deutlich häufiger (erste Diagnose: Räuber
 rund 84 %, Stadt rund 51 %) und ist mit Rollouts spürbar teurer; für A/B-Läufe ein höheres
 `--zeitlimit` wählen.
+
+### Ergebnis des vollen Regelraums (Dezember 2026)
+
+Gepaarter A/B, 200 Partien je Arm, Seed 9.000.000, klassisch, vier Spieler, 2 Welten,
+Zeitlimit 300 s, Modell `value-net-rust.json` (183 Merkmale, Ziel `win`). Arm A vergleicht
+wie bisher nur die Orte der Bot-Aktion (Top-6) über alle sieben Arten, Arm B bietet mit
+`--pimc-alle` alle legalen Aktionen an.
+
+Auf den 172 gemeinsamen Seeds gewinnt Arm A 23,3 %, Arm B 9,3 % (−13,95 Pp, 95-%-CI
+−21,40 bis −6,51, McNemar p = 0,00054; 35 Seeds nur für A, 11 nur für B). Arm B bricht
+zusätzlich 27 von 200 Partien am Zeitlimit ab (Arm A: 1).
+
+Das Ergebnis ist kein Beleg gegen den vollen Regelraum, sondern gegen die Kombination mit
+dem alten Modell: Es wurde nie mit diesen Aktionen trainiert und bewertet Zustände, nicht
+Aktionen. Besonders `end_turn` und `buy_dev` sind verdächtig; der Zähler erfasst sie noch
+nicht, deshalb ist die Ursache nicht isoliert. Ein aussagekräftiger Test braucht ein auf dem
+vollen Regelraum trainiertes Modell (Destillation) oder Arme ohne `end_turn`/`buy_dev`.
 Mit den Standardwerten (4 Welten, 6 Kandidaten) kostet eine Partie auf vier Kernen rund sechs
 Sekunden; für einen ersten A/B sind `--welten 2 --kandidaten 4` etwa dreimal schneller.
 
