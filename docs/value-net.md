@@ -121,6 +121,15 @@ schiff,aufbau,raeuber,stehlen`); `--kandidaten 0` schaltet ihn ganz ab, dann fü
 (`move_robber`, `move_pirate`), `stehlen` das Ziel nach dem Räuberversatz (`steal`). Alle sind
 abschaltbar und nicht im bisherigen Standard enthalten. `--json` meldet unter `pimc` je Art, wie oft der Vergleich entschieden und den
 Bot-Zug übersteuert hat.
+
+`--pimc-alle` erweitert den Vergleich auf den **vollen Regelraum**: alle legalen Aktionen
+aus der Sicht (Siedlung, Stadt, Straße, Schiff, Räuber, Pirat, Stehlen) sowie in der
+Hauptphase Entwicklungskarte kaufen und Zug beenden. Der Bot-Zug bleibt erster Kandidat,
+ungültige Kandidaten scheiden bei der Bewertung aus, `--pimc-bauten` wird ignoriert.
+Schiffbewegung, Übernahme, Handel und das Ausspielen von Entwicklungskarten sind noch nicht
+enthalten. Der volle Regelraum übersteuert den Bot deutlich häufiger (erste Diagnose: Räuber
+rund 84 %, Stadt rund 51 %) und ist mit Rollouts spürbar teurer; für A/B-Läufe ein höheres
+`--zeitlimit` wählen.
 Mit den Standardwerten (4 Welten, 6 Kandidaten) kostet eine Partie auf vier Kernen rund sechs
 Sekunden; für einen ersten A/B sind `--welten 2 --kandidaten 4` etwa dreimal schneller.
 

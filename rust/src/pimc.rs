@@ -40,6 +40,8 @@ pub struct Konfig {
     pub bauten: Bauten,
     /// Ohne Rollouts: Kandidaten direkt nach der Aktion mit dem Netz bewerten.
     pub direkt: bool,
+    /// Voller Regelraum: alle legalen Aktionen statt nur der Orte der Bot-Aktion.
+    pub alle: bool,
 }
 
 impl Default for Konfig {
@@ -50,6 +52,7 @@ impl Default for Konfig {
             max_aktionen: 200,
             bauten: Bauten::ALLE,
             direkt: false,
+            alle: false,
         }
     }
 }
@@ -357,9 +360,12 @@ fn feld_und_schluessel(typ: &str) -> Option<(&'static str, &'static str)> {
 }
 
 /// Kandidaten für den Vergleich: der Bot-Zug zuerst, dann die besten anderen Plätze.
-fn kandidaten(game: &mut Game, pid: usize, aktion: &Value, max: usize) -> Vec<Value> {
+fn kandidaten(game: &mut Game, pid: usize, aktion: &Value, max: usize, alle: bool) -> Vec<Value> {
     if max < 2 {
         return Vec::new();
+    }
+    if alle {
+        return alle_kandidaten(game, pid, aktion, max);
     }
     let typ = match aktion.get("type").and_then(|x| x.as_str()) {
         Some(t) => t.to_string(),
@@ -414,6 +420,88 @@ fn kandidaten(game: &mut Game, pid: usize, aktion: &Value, max: usize) -> Vec<Va
         a.insert(schluessel.into(), Value::from(ort));
         out.push(Value::Object(a));
     }
+    out
+}
+
+/// Alle legalen Aktionen aus der Sicht: Ortswahlen je Bauart, in der Hauptphase dazu
+/// Entwicklungskarte kaufen und Zug beenden. Schiffbewegung, Übernahme, Handel und das
+/// Ausspielen von Entwicklungskarten sind hier noch nicht enthalten.
+fn aktionen_aus_legal(legal: &Value, phase: &str) -> Vec<Value> {
+    let setup = phase == "setup";
+    let mut out = Vec::new();
+    let orte = |feld: &str, typ: &str, schluessel: &str, out: &mut Vec<Value>| {
+        if let Some(arr) = legal.get(feld).and_then(|x| x.as_array()) {
+            for x in arr {
+                if let Some(s) = x.as_str() {
+                    let mut a = serde_json::Map::new();
+                    a.insert("type".into(), Value::from(typ));
+                    a.insert(schluessel.into(), Value::from(s));
+                    out.push(Value::Object(a));
+                }
+            }
+        }
+    };
+    if setup {
+        orte("settlement", "place_settlement", "v", &mut out);
+        orte("road", "place_road", "e", &mut out);
+        orte("ship", "place_ship", "e", &mut out);
+        return out;
+    }
+    orte("settlement", "build_settlement", "v", &mut out);
+    orte("city", "build_city", "v", &mut out);
+    orte("road", "build_road", "e", &mut out);
+    orte("ship", "build_ship", "e", &mut out);
+    orte("robber", "move_robber", "hex", &mut out);
+    orte("pirate", "move_pirate", "hex", &mut out);
+    if let Some(arr) = legal.get("steal").and_then(|x| x.as_array()) {
+        for x in arr {
+            if let Some(t) = x.as_u64() {
+                let mut a = serde_json::Map::new();
+                a.insert("type".into(), Value::from("steal"));
+                a.insert("target".into(), Value::from(t));
+                out.push(Value::Object(a));
+            }
+        }
+    }
+    for typ in ["buy_dev", "end_turn"] {
+        let mut a = serde_json::Map::new();
+        a.insert("type".into(), Value::from(typ));
+        out.push(Value::Object(a));
+    }
+    out
+}
+
+/// Wert eines Kandidaten für die Reihenfolge, wenn mehr Aktionen als Plätze vorhanden sind.
+fn aktion_wert(game: &Game, pid: usize, a: &Value) -> f64 {
+    let typ = a.get("type").and_then(|x| x.as_str()).unwrap_or("");
+    if typ == "steal" {
+        let t = a.get("target").and_then(|x| x.as_u64()).unwrap_or(0) as usize;
+        return stehl_wert(game, t);
+    }
+    if let Some((_, schluessel)) = feld_und_schluessel(typ) {
+        let o = a.get(schluessel).and_then(|x| x.as_str()).unwrap_or("");
+        return platz_wert(game, pid, o, typ);
+    }
+    0.0
+}
+
+/// Voller Regelraum: alle legalen Aktionen als Kandidaten. Der Bot-Zug bleibt zuerst;
+/// ungültige Kandidaten (z. B. fehlende Ressourcen) scheiden bei der Bewertung aus.
+fn alle_kandidaten(game: &mut Game, pid: usize, aktion: &Value, max: usize) -> Vec<Value> {
+    let v = game.view(Some(pid));
+    let legal = v.get("legal").cloned().unwrap_or(Value::Null);
+    let phase = game.S.phase.clone();
+    let bot = aktion.to_string();
+    let mut rest = aktionen_aus_legal(&legal, &phase);
+    rest.retain(|a| a.to_string() != bot);
+    rest.sort_by(|a, b| {
+        aktion_wert(game, pid, b)
+            .partial_cmp(&aktion_wert(game, pid, a))
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+    let mut out = Vec::with_capacity(max.min(rest.len() + 1));
+    out.push(aktion.clone());
+    out.extend(rest.into_iter().take(max.saturating_sub(1)));
     out
 }
 
@@ -628,11 +716,11 @@ pub fn zug(
 
     game.wissen_vorbereiten();
     let typ = aktion.get("type").and_then(|x| x.as_str()).unwrap_or("");
-    if !konfig.bauten.erlaubt(typ) {
+    if !konfig.alle && !konfig.bauten.erlaubt(typ) {
         game.act(pid, &aktion)?;
         return Ok(true);
     }
-    let kandidaten = kandidaten(game, pid, &aktion, konfig.kandidaten);
+    let kandidaten = kandidaten(game, pid, &aktion, konfig.kandidaten, konfig.alle);
     if kandidaten.len() < 2 {
         game.act(pid, &aktion)?;
         return Ok(true);
@@ -681,7 +769,8 @@ pub fn zug(
         true => &kandidaten[beste.1],
         false => &aktion,
     };
-    zaehler.erfasse(typ, beste.0.is_finite() && beste.1 != 0);
+    let gewaehlt = wahl.get("type").and_then(|x| x.as_str()).unwrap_or(typ);
+    zaehler.erfasse(gewaehlt, beste.0.is_finite() && beste.1 != 0);
     game.act(pid, wahl)?;
     Ok(true)
 }
@@ -733,5 +822,34 @@ mod tests {
         assert!(!a.erlaubt("steal"));
         let s = Bauten::aus_text("stehlen").unwrap();
         assert!(s.erlaubt("steal"));
+    }
+
+    #[test]
+    fn aktionen_aus_legal_enthaelt_alle_typen() {
+        let legal = serde_json::json!({
+            "settlement": ["1,2"], "city": [], "road": ["a|b"], "ship": ["c|d"],
+            "robber": ["0,0"], "pirate": [], "steal": [1, 2]
+        });
+        let a = aktionen_aus_legal(&legal, "main");
+        let typen: Vec<&str> = a
+            .iter()
+            .filter_map(|x| x.get("type").and_then(|t| t.as_str()))
+            .collect();
+        assert!(typen.contains(&"build_settlement"));
+        assert!(typen.contains(&"build_road"));
+        assert!(typen.contains(&"build_ship"));
+        assert!(typen.contains(&"move_robber"));
+        assert!(typen.contains(&"buy_dev"));
+        assert!(typen.contains(&"end_turn"));
+        assert_eq!(typen.iter().filter(|t| **t == "steal").count(), 2);
+        // Startaufstellung: place_* statt build_*, keine Karten/Zugende.
+        let s = aktionen_aus_legal(&legal, "setup");
+        let stypen: Vec<&str> = s
+            .iter()
+            .filter_map(|x| x.get("type").and_then(|t| t.as_str()))
+            .collect();
+        assert!(stypen.contains(&"place_settlement"));
+        assert!(stypen.contains(&"place_road"));
+        assert_eq!(stypen, vec!["place_settlement", "place_road", "place_ship"]);
     }
 }

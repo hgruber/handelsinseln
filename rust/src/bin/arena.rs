@@ -575,6 +575,7 @@ fn main() {
     let mut ergebnisse_pfad: Option<String> = None;
     let mut wert_pfad: Option<String> = None;
     let mut direkt = false;
+    let mut pimc_alle = false;
     let mut welten: usize = 4;
     let mut kandidaten: usize = 6;
     let mut pimc_aktionen: u32 = 200;
@@ -600,6 +601,11 @@ fn main() {
         }
         if args[i] == "--direkt" {
             direkt = true;
+            i += 1;
+            continue;
+        }
+        if args[i] == "--pimc-alle" {
+            pimc_alle = true;
             i += 1;
             continue;
         }
@@ -631,7 +637,7 @@ fn main() {
             }
             "-h" | "--help" => {
                 println!(
-                    "Aufruf: arena [--partien N] [--seed S] [--spieler a,b,c] [--regeln JSON] [--jobs N] [--zeitlimit SEK] [--json] [--export DATEI] [--export-pimc DATEI] [--direkt] [--wissen] [--wert DATEI] [--welten K] [--kandidaten N] [--pimc-aktionen N] [--pimc-bauten LISTE] [--params-dump]"
+                    "Aufruf: arena [--partien N] [--seed S] [--spieler a,b,c] [--regeln JSON] [--jobs N] [--zeitlimit SEK] [--json] [--export DATEI] [--export-pimc DATEI] [--direkt] [--pimc-alle] [--wissen] [--wert DATEI] [--welten K] [--kandidaten N] [--pimc-aktionen N] [--pimc-bauten LISTE] [--params-dump]"
                 );
                 println!("Typen: baumeister, haendler, ritter, wert, test, auto; Stärke je Platz mit typ/stufe (leicht, mittel, stark).");
                 println!("Parameter je Platz mit typ@datei.json (z. B. ritter@champion.json); --params-dump gibt die Standardwerte aus.");
@@ -644,6 +650,7 @@ fn main() {
                 println!("--ergebnisse schreibt je beendeter Partie Seed und Sieger-Label als CSV (A/B-Auswertung).");
                 println!("--wert lädt ein Value-Net (JSON); Typ wert vergleicht damit Bauplätze über K Welten (--welten, --kandidaten).");
                 println!("--pimc-bauten begrenzt den Vergleich auf siedlung,stadt,strasse,schiff,aufbau,raeuber,stehlen; --kandidaten 0 schaltet ihn ab.");
+                println!("--pimc-alle vergleicht alle legalen Aktionen (Bau, Räuber, Stehlen, Karte, Zugende) statt nur der Orte der Bot-Aktion; --pimc-bauten entfällt dann.");
                 return;
             }
             other => {
@@ -674,6 +681,7 @@ fn main() {
         max_aktionen: pimc_aktionen.max(1),
         bauten: pimc_bauten,
         direkt,
+        alle: pimc_alle,
     };
 
     let mut wertung: IndexMap<String, Wertung> = IndexMap::new();
