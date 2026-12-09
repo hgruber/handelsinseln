@@ -124,8 +124,9 @@ impl Bauten {
 }
 
 /// Die vergleichbaren Entscheidungsarten für die Diagnose (Index = Zähler).
-pub const ARTEN: [&str; 9] = [
+pub const ARTEN: [&str; 10] = [
     "siedlung", "stadt", "strasse", "schiff", "aufbau", "raeuber", "stehlen", "karte", "zugende",
+    "handel",
 ];
 
 fn art_index(typ: &str) -> Option<usize> {
@@ -147,6 +148,7 @@ fn zaehl_index(typ: &str) -> Option<usize> {
     match typ {
         "buy_dev" => Some(7),
         "end_turn" => Some(8),
+        "bank_trade" => Some(9),
         _ => art_index(typ),
     }
 }
@@ -155,8 +157,8 @@ fn zaehl_index(typ: &str) -> Option<usize> {
 /// Zählt threadsicher über alle Partien eines Arena-Laufs.
 #[derive(Default)]
 pub struct Zaehler {
-    entscheidungen: [AtomicU64; 9],
-    uebersteuerungen: [AtomicU64; 9],
+    entscheidungen: [AtomicU64; 10],
+    uebersteuerungen: [AtomicU64; 10],
 }
 
 impl Zaehler {
@@ -484,10 +486,43 @@ fn aktionen_aus_legal(legal: &Value, phase: &str) -> Vec<Value> {
             }
         }
     }
-    for typ in ["buy_dev", "end_turn"] {
-        let mut a = serde_json::Map::new();
-        a.insert("type".into(), Value::from(typ));
-        out.push(Value::Object(a));
+    // `end_turn` ist kein eigener Kandidat: Die Suche kann den Zug nur beenden, wenn der
+    // Bot ihn ohnehin gewählt hat (Kandidat 0). Damit überstimmt sie das Zugende nur mit
+    // echten Alternativen, nicht mit einer schlecht bewerteten Modellausgabe.
+    let mut a = serde_json::Map::new();
+    a.insert("type".into(), Value::from("buy_dev"));
+    out.push(Value::Object(a));
+    out
+}
+
+/// Alle legalen Banktauschaktionen: jede Ressource, die die Hand in Kurshöhe hergibt,
+/// gegen jede Ressource, die die Bank vorrätig hat.
+fn handel_aus_view(v: &Value) -> Vec<Value> {
+    let mut out = Vec::new();
+    let hand = v.get("me").and_then(|m| m.get("hand"));
+    let rates = v.get("rates");
+    let stock = v.get("bank").and_then(|b| b.get("stock"));
+    let zahl = |o: Option<&Value>, k: &str| -> f64 {
+        o.and_then(|x| x.get(k)).and_then(|x| x.as_f64()).unwrap_or(0.0)
+    };
+    for g in RES {
+        let rate = rates
+            .and_then(|r| r.get(g))
+            .and_then(|x| x.as_f64())
+            .unwrap_or(4.0);
+        if rate <= 0.0 || zahl(hand, g) < rate {
+            continue;
+        }
+        for w in RES {
+            if w == g || zahl(stock, w) <= 0.0 {
+                continue;
+            }
+            let mut a = serde_json::Map::new();
+            a.insert("type".into(), Value::from("bank_trade"));
+            a.insert("give".into(), Value::from(g));
+            a.insert("get".into(), Value::from(w));
+            out.push(Value::Object(a));
+        }
     }
     out
 }
@@ -525,6 +560,15 @@ fn alle_kandidaten(
     let phase = game.S.phase.clone();
     let bot = aktion.to_string();
     let mut rest = aktionen_aus_legal(&legal, &phase);
+    // Banktausch dient nur dem Abwurfschutz: Außerhalb der Abwurfgefahr ist er ein
+    // Kartenverlust und kein guter Zug.
+    let abwurf = game
+        .hand_limit(pid)
+        .map(|l| game.hand_size(pid) > l)
+        .unwrap_or(false);
+    if phase == "main" && abwurf {
+        rest.extend(handel_aus_view(&v));
+    }
     rest.retain(|a| a.to_string() != bot && !ausgeschlossen(a, ohne));
     rest.sort_by(|a, b| {
         aktion_wert(game, pid, b)
@@ -879,7 +923,7 @@ mod tests {
         assert!(typen.contains(&"build_ship"));
         assert!(typen.contains(&"move_robber"));
         assert!(typen.contains(&"buy_dev"));
-        assert!(typen.contains(&"end_turn"));
+        assert!(!typen.contains(&"end_turn"));
         assert_eq!(typen.iter().filter(|t| **t == "steal").count(), 2);
         // Startaufstellung: place_* statt build_*, keine Karten/Zugende.
         let s = aktionen_aus_legal(&legal, "setup");
@@ -897,7 +941,26 @@ mod tests {
         assert_eq!(zaehl_index("build_road"), Some(2));
         assert_eq!(zaehl_index("buy_dev"), Some(7));
         assert_eq!(zaehl_index("end_turn"), Some(8));
+        assert_eq!(zaehl_index("bank_trade"), Some(9));
         assert_eq!(zaehl_index("unbekannt"), None);
+    }
+
+    #[test]
+    fn handel_aus_view_baut_alle_gueltigen_tauschaktionen() {
+        let v = serde_json::json!({
+            "me": {"hand": {"holz": 4, "lehm": 0, "wolle": 0, "getreide": 0, "erz": 0}},
+            "rates": {"holz": 4, "lehm": 4, "wolle": 4, "getreide": 4, "erz": 4},
+            "bank": {"stock": {"holz": 5, "lehm": 5, "wolle": 5, "getreide": 5, "erz": 5}}
+        });
+        let a = handel_aus_view(&v);
+        // Vier Holz reichen für einen Tausch gegen jede der vier anderen Ressourcen.
+        assert_eq!(a.len(), 4);
+        assert!(a
+            .iter()
+            .all(|x| x.get("type").and_then(|t| t.as_str()) == Some("bank_trade")));
+        assert!(a
+            .iter()
+            .all(|x| x.get("give").and_then(|g| g.as_str()) == Some("holz")));
     }
 
     #[test]

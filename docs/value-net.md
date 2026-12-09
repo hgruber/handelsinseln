@@ -123,13 +123,17 @@ abschaltbar und nicht im bisherigen Standard enthalten. `--json` meldet unter `p
 Bot-Zug übersteuert hat.
 
 `--pimc-alle` erweitert den Vergleich auf den **vollen Regelraum**: alle legalen Aktionen
-aus der Sicht (Siedlung, Stadt, Straße, Schiff, Räuber, Pirat, Stehlen) sowie in der
-Hauptphase Entwicklungskarte kaufen und Zug beenden. Der Bot-Zug bleibt erster Kandidat,
-ungültige Kandidaten scheiden bei der Bewertung aus, `--pimc-bauten` wird ignoriert.
-Schiffbewegung, Übernahme, Handel und das Ausspielen von Entwicklungskarten sind noch nicht
-enthalten. Der volle Regelraum übersteuert den Bot deutlich häufiger (erste Diagnose: Räuber
-rund 84 %, Stadt rund 51 %) und ist mit Rollouts spürbar teurer; für A/B-Läufe ein höheres
-`--zeitlimit` wählen.
+aus der Sicht (Siedlung, Stadt, Straße, Schiff, Räuber, Pirat, Stehlen), in der Hauptphase
+Entwicklungskarte kaufen und alle legalen Banktauschaktionen (jede Ressource, die die Hand
+in Kurshöhe hergibt, gegen jede vorrätige). Der Banktausch wird nur bei Abwurfgefahr
+angeboten (Handkarten über `hand_limit`); außerhalb davon ist er ein Kartenverlust und kein
+guter Zug. `end_turn` ist kein eigener Kandidat: Die Suche
+kann den Zug nur beenden, wenn der Bot ihn ohnehin gewählt hat, und überstimmt ihn nur mit
+Bau, Kauf oder Tausch. Der Bot-Zug bleibt erster Kandidat, ungültige Kandidaten scheiden bei
+der Bewertung aus, `--pimc-bauten` wird ignoriert. Schiffbewegung, Übernahme, Mitspielerhandel
+und das Ausspielen von Entwicklungskarten sind noch nicht enthalten. Der volle Regelraum
+übersteuert den Bot deutlich häufiger (erste Diagnose: Räuber rund 84 %, Stadt rund 51 %) und
+ist mit Rollouts spürbar teurer; für A/B-Läufe ein höheres `--zeitlimit` wählen.
 
 ### Ergebnis des vollen Regelraums (Dezember 2026)
 
