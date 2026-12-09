@@ -549,10 +549,25 @@ auf Platz 1). Im gepaarten A/B (10.000 Partien, Seed 3.000.000) erreicht der dir
 McNemar p = 9,6·10⁻⁵⁹). Die explizite Aktionskodierung macht den Vergleich also schlechter
 als die erste Fassung (25,05 %) und schlechter als den Strategie-Bot (rund 25 %).
 
-**Fazit:** Die Distillation ist in beiden Formen gescheitert. Das Netz nutzt die
-Aktionsmerkmale offenbar als Abkürzung, statt den Zustandswert zu schätzen; der fehlende
-Lookahead bleibt. Die Suche bleibt die Stärkequelle, wird aber **nicht live eingebettet**
-(Dezember 2026): Sie ist für den Container zu teuer, besonders auf dem Raspberry Pi, und
-der Bot-Takt hält den Server-Mutex. Die Bot-Stufen bleiben unverändert. Ziel ist ein
-starker Bot mit billiger Inferenz; dafür braucht es einen neuen Ansatz, nicht die Suche
-live.
+**Fazit:** Auch mit expliziten Aktionsmerkmalen hält das Netz die Suchstärke nicht. Das
+Netz nutzt die Aktionsmerkmale offenbar als Abkürzung, statt den Zustandswert zu schätzen;
+der fehlende Lookahead bleibt.
+
+### Ranking-Destillation (Dezember 2026)
+
+Dritte Form: Statt den Suchwert zu regressieren, lernt ein paarweiser Ranking-Verlust
+(Bradley-Terry) die Reihenfolge der Kandidaten derselben Entscheidung; Präferenz ist der
+höhere Suchwert (`--verlust kandidat`). Diagnose: Paar-Genauigkeit 0,622, Kandidaten-Treffer
+**46,9 %**, Spearman innerhalb **0,303** – der beste Spearman der drei Varianten, die
+Trefferquote bleibt aber unter der einfachen Regression (47,3 %). Im gepaarten A/B (10.000
+Partien, Seed 3.000.000): **23,82 %** gegen **31,54 %** (−7,75 Pp, CI −8,94 bis −6,55,
+p = 1,1·10⁻³⁶). Besser als Q(s,a) (21,76 %), aber schlechter als die einfache Regression
+(25,05 %) und weiter unter Fairniveau.
+
+**Fazit der drei Varianten:** Keine erreicht die Suchstärke; die billige Inferenz bildet
+den Lookahead mit den vorhandenen Merkmalen nicht ausreichend ab. Die Suche bleibt vorerst
+die Stärkequelle und wird **nicht live eingebettet** (Dezember 2026): Sie ist für den
+Container zu teuer, besonders auf dem Raspberry Pi, und der Bot-Takt hält den
+Server-Mutex. Die Bot-Stufen bleiben unverändert. Ziel ist ein starker Bot mit billiger
+Inferenz; dafür braucht es einen neuen Ansatz (etwa Merkmale, die den Lookahead
+approximieren), nicht die Suche live.

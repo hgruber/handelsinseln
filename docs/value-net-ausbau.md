@@ -174,8 +174,9 @@ Der Plan ist abgeschlossen. Offen bleibt außerhalb dieses Plans:
   Server-Mutex. Die Bot-Stufen bleiben unverändert (leicht 35 %, mittel 10 %, stark 0 %).
   Ziel bleibt ein starker Bot mit **billiger Inferenz**; dafür braucht es einen neuen
   Ansatz (z. B. Ranking-Destillation statt MSE), Zeitrahmen Wochen.
-- **Distillation der Suche:** Beide Formen sind gescheitert – einfach (Merkmale nach der
-  Aktion) 25,05 %, Q(s,a) mit Aktionsmerkmalen 21,76 %, jeweils gegen PIMC 31,54 %. Der
-  Ansatz wird nicht weiterverfolgt; die Suche bleibt die Stärkequelle.
+- **Distillation der Suche:** Alle drei Formen sind gescheitert – einfach (Merkmale nach
+  der Aktion) 25,05 %, Q(s,a) mit Aktionsmerkmalen 21,76 %, Ranking der Kandidaten
+  23,82 %, jeweils gegen PIMC 31,54 %. Der Ansatz wird nicht weiterverfolgt; die Suche
+  bleibt die Stärkequelle.
 - **Graph-Merkmale/GNN:** Erst sinnvoll, wenn eine neue Messung Signal zeigt. Nach dem
   negativen 239er/`y_vp`-Ergebnis wird dieser Zweig nicht weiterverfolgt.

@@ -453,6 +453,171 @@ def trainiere_paar(args, games, pids, turn, y_vp, x, tr, va, nspiele, npruef,
     print(f"Modell: {args.out}.pt, Bericht: {args.out}.json")
 
 
+def kandidat_paare(meta, y):
+    """Paare innerhalb einer Entscheidung: Präferenz aus dem Suchwert.
+
+    Ein Block beginnt bei `kandidat == 0` (jede PIMC-Entscheidung schreibt ihre Kandidaten
+    zusammenhängend). Gleichstände entfallen.
+    """
+    kandidat = meta[:, 4].astype(np.int64)
+    starts = np.flatnonzero(kandidat == 0)
+    if len(starts) == 0 or starts[0] != 0:
+        starts = np.r_[0, starts]
+    ends = np.r_[starts[1:], len(meta)]
+    ia, ib, lab = [], [], []
+    for s, e in zip(starts, ends):
+        ys = y[s:e]
+        m = len(ys)
+        for a in range(m):
+            for b in range(a + 1, m):
+                if ys[a] > ys[b] + 1e-9:
+                    ia.append(s + a)
+                    ib.append(s + b)
+                    lab.append(1.0)
+                elif ys[b] > ys[a] + 1e-9:
+                    ia.append(s + b)
+                    ib.append(s + a)
+                    lab.append(1.0)
+    return (np.asarray(ia, dtype=np.int64),
+            np.asarray(ib, dtype=np.int64),
+            np.asarray(lab, dtype=np.float32))
+
+
+def kandidat_kennzahlen(meta, y, s):
+    """Kandidaten-Treffer, Platzverteilung und Spearman innerhalb der Entscheidung."""
+    kandidat = meta[:, 4].astype(np.int64)
+    starts = np.flatnonzero(kandidat == 0)
+    if len(starts) == 0 or starts[0] != 0:
+        starts = np.r_[0, starts]
+    ends = np.r_[starts[1:], len(meta)]
+    treffer = 0
+    geprueft = 0
+    rho = []
+    platz = np.zeros(8, dtype=np.int64)
+    for a, e in zip(starts, ends):
+        if e - a < 2:
+            continue
+        yg, sg = y[a:e], s[a:e]
+        if yg.max() - yg.min() < 1e-9:
+            continue
+        geprueft += 1
+        if yg[int(np.argmax(sg))] >= yg.max() - 1e-9:
+            treffer += 1
+        best = int(np.argmax(yg))
+        platz[min(7, int((sg > sg[best] + 1e-6).sum()))] += 1
+        rho.append(spearman(yg, sg))
+    return {
+        "n": int(geprueft),
+        "kandidat_treffer": treffer / geprueft if geprueft else 0.0,
+        "platz": (platz / geprueft * 100).round(2).tolist() if geprueft else [],
+        "spearman": float(np.mean(rho)) if rho else 0.0,
+    }
+
+
+def trainiere_kandidat(args, meta, x, tr, va, y_pimc, nspiele, npruef,
+                       mittel, streuung, xtr, xva, geraet):
+    """Ranking-Destillation: paarweise Kandidaten derselben Entscheidung."""
+    meta_tr, y_tr = meta[tr], y_pimc[tr]
+    meta_va, y_va = meta[va], y_pimc[va]
+    ia, ib, lab = kandidat_paare(meta_tr, y_tr)
+    ia_va, ib_va, lab_va = kandidat_paare(meta_va, y_va)
+    print(f"Kandidaten-Paare: Training {len(ia):,}, Pruefung {len(ia_va):,}")
+
+    hidden = [int(h) for h in args.hidden.split(",") if h.strip()]
+    model = MLP(x.shape[1], hidden).to(geraet)
+    opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
+    beste, beste_epoche, ohne, lauf = -1.0, 0, 0, []
+    n = max(len(ia), 1)
+    for epoche in range(1, args.epochs + 1):
+        model.train()
+        perm = torch.randperm(len(ia))
+        summe = 0.0
+        for i in range(0, len(ia), args.batch):
+            idx = perm[i:i + args.batch]
+            a = torch.from_numpy(ia[idx])
+            b = torch.from_numpy(ib[idx])
+            l = torch.from_numpy(lab[idx]).to(geraet)
+            opt.zero_grad()
+            sa = model(xtr[a].to(geraet))
+            sb = model(xtr[b].to(geraet))
+            loss = -F.logsigmoid((sa - sb) * l).mean()
+            loss.backward()
+            opt.step()
+            summe += float(loss) * len(idx)
+        model.eval()
+        with torch.no_grad():
+            sva = model(xva.to(geraet)).cpu().numpy()
+        met = kandidat_kennzahlen(meta_va, y_va, sva)
+        d = sva[ia_va] - sva[ib_va]
+        paar = float(((d * lab_va) > 0).mean()) if len(lab_va) else 0.0
+        lauf.append({"epoche": epoche, "verlust": summe / n,
+                     "paar_genauigkeit": paar, **met})
+        print(f"Epoche {epoche:3d}: Verlust {summe/n:.4f}, Paar-Genauigkeit {paar:.4f}, "
+              f"Kandidaten-Treffer {met['kandidat_treffer']:.4f}, "
+              f"Spearman {met['spearman']:.4f}")
+        if paar > beste + 1e-6:
+            beste = paar
+            beste_epoche = epoche
+            ohne = 0
+            os.makedirs(os.path.dirname(args.out) or ".", exist_ok=True)
+            torch.save({
+                "state": model.state_dict(),
+                "mean": mittel.tolist(),
+                "std": streuung.tolist(),
+                "hidden": hidden,
+                "features": int(x.shape[1]),
+                "ziel": "pimc",
+            }, args.out + ".pt")
+        else:
+            ohne += 1
+            if ohne >= args.geduld:
+                print(f"Keine Verbesserung seit {ohne} Epochen, Ende.")
+                break
+
+    stand = torch.load(args.out + ".pt", map_location=geraet, weights_only=False)
+    model.load_state_dict(stand["state"])
+    model.eval()
+    with torch.no_grad():
+        ptr = model(xtr.to(geraet)).cpu().numpy()
+        pva = model(xva.to(geraet)).cpu().numpy()
+    ziel_mittel = float(y_tr.mean())
+    if args.export_json:
+        idx = np.where(va)[0][: max(0, args.probe)]
+        probe_x = x[idx]
+        if len(idx):
+            px = torch.from_numpy(((probe_x - mittel) / streuung).astype(np.float32)).to(geraet)
+            with torch.no_grad():
+                probe_p = model(px).cpu().numpy()
+        else:
+            probe_p = np.zeros(0)
+        exportiere_json(model, mittel, streuung, hidden, "pimc", ziel_mittel,
+                        args.export_json, probe_x, probe_p)
+    bericht = {
+        "csv": args.csv,
+        "geraet": str(geraet),
+        "features": int(x.shape[1]),
+        "hidden": hidden,
+        "ziel": "pimc",
+        "verlust": "kandidat",
+        "ziel_mittel": ziel_mittel,
+        "partien": nspiele,
+        "pruefpartien": npruef,
+        "zeilen_training": int(tr.sum()),
+        "zeilen_pruefung": int(va.sum()),
+        "beste_epoche": beste_epoche,
+        "beste_pruef_metrik": float(beste),
+        "training": kandidat_kennzahlen(meta_tr, y_tr, ptr),
+        "pruefung": kandidat_kennzahlen(meta_va, y_va, pva),
+        "verlauf": lauf,
+    }
+    with open(args.out + ".json", "w", encoding="utf-8") as f:
+        json.dump(bericht, f, indent=2, ensure_ascii=False)
+    print(json.dumps({k: bericht[k] for k in
+                      ("ziel", "verlust", "beste_epoche", "beste_pruef_metrik", "pruefung")},
+                     indent=2, ensure_ascii=False))
+    print(f"Modell: {args.out}.pt, Bericht: {args.out}.json")
+
+
 def main():
     ap = argparse.ArgumentParser(description="Value-Net auf Arena-Partien trainieren")
     ap.add_argument("--csv", required=True)
@@ -462,9 +627,10 @@ def main():
         help="Ziel: Sieg (BCE), Siegpunkte (MSE), Rang (MSE, n+1-Rang) oder "
              "PIMC-Suchwert (MSE, Distillation)",
     )
-    ap.add_argument("--verlust", choices=("punkt", "paar"), default="punkt",
+    ap.add_argument("--verlust", choices=("punkt", "paar", "kandidat"), default="punkt",
                     help="punkt: Zielwert je Zeile; paar: paarweises Ranking "
-                         "(Präferenz aus den End-Siegpunkten)")
+                         "(Präferenz aus den End-Siegpunkten); kandidat: paarweises "
+                         "Ranking der Kandidaten derselben PIMC-Entscheidung")
     ap.add_argument("--merkmale", type=int, default=0,
                     help="nur die ersten N Merkmale nutzen (0 = alle, 183 = ohne Strategieblock)")
     ap.add_argument("--epochs", type=int, default=30)
@@ -511,7 +677,12 @@ def main():
         raise SystemExit("PIMC-Daten brauchen --ziel pimc")
     if args.verlust == "paar" and not hat_win:
         raise SystemExit("--verlust paar braucht win/vp/rang-Daten")
-    zielname = "rang (paarweise)" if args.verlust == "paar" else args.ziel
+    if args.verlust == "paar":
+        zielname = "rang (paarweise)"
+    elif args.verlust == "kandidat":
+        zielname = "pimc (Kandidaten-Ranking)"
+    else:
+        zielname = args.ziel
     print(f"Ziel: {zielname}, Partien: {nspiele} (Prüfung {npruef}), "
           f"Zeilen: Training {tr.sum():,}, Prüfung {va.sum():,}")
 
@@ -520,6 +691,12 @@ def main():
     streuung[streuung < 1e-6] = 1.0
     xtr = torch.from_numpy(((x[tr] - mittel) / streuung).astype(np.float32))
     xva = torch.from_numpy(((x[va] - mittel) / streuung).astype(np.float32))
+    if args.verlust == "kandidat":
+        if y_pimc is None:
+            raise SystemExit("--verlust kandidat braucht --export-pimc-Daten")
+        trainiere_kandidat(args, meta, x, tr, va, y_pimc, nspiele, npruef,
+                           mittel, streuung, xtr, xva, geraet)
+        return
     if args.verlust == "paar":
         trainiere_paar(args, games, pids, turn, y_vp, x, tr, va, nspiele, npruef,
                        mittel, streuung, xtr, xva, geraet)
