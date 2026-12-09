@@ -172,9 +172,8 @@ Der Plan ist abgeschlossen. Offen bleibt außerhalb dieses Plans:
 - **Live-Einbettung des Wert-Bots:** Die Inferenz ist mit dem JSON lauffähig, der
   wertgeführte Bot existiert aber nur in der Arena. Vor einer Einbettung in den Server
   müsste die Rechenzeit je Zug begrenzt werden.
-- **Distillation der Suche:** Die einfache Form (Merkmale nach der Aktion) ist gescheitert:
-  direkt 25,05 % gegen PIMC 31,54 % (−6,49 Pp, p = 2,6·10⁻²⁶), Kandidaten-Treffer 47,3 %.
-  Eine Q(s,a)-Variante mit expliziten Aktionsmerkmalen wäre der nächste Versuch; ohne sie
-  bleibt die Suche nötig.
+- **Distillation der Suche:** Beide Formen sind gescheitert – einfach (Merkmale nach der
+  Aktion) 25,05 %, Q(s,a) mit Aktionsmerkmalen 21,76 %, jeweils gegen PIMC 31,54 %. Der
+  Ansatz wird nicht weiterverfolgt; die Suche bleibt die Stärkequelle.
 - **Graph-Merkmale/GNN:** Erst sinnvoll, wenn eine neue Messung Signal zeigt. Nach dem
   negativen 239er/`y_vp`-Ergebnis wird dieser Zweig nicht weiterverfolgt.

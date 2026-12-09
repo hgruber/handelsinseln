@@ -539,6 +539,18 @@ Die nächste Fassung kodiert die Aktion explizit. Zu den 239 Zustandsmerkmalen n
 Aktion kommen **14 Aktionsmerkmale**: die Art als One-hot (7), bis zu drei Ziel-Hexe als
 `(q, r)` (6) und das Stehlziel (1). Die CSV hat damit 253 Merkmale. Das Modell-JSON trägt
 `features = 253`; `arena --direkt` erkennt den Zustandsblock (239) und hängt die
-Aktionsmerkmale an. Für die Messung werden 5.000 Partien mit `--export-pimc` erzeugt,
-danach trainiert `--ziel pimc` das Q-Netz und derselbe gepaarte A/B misst es gegen den
-PIMC-Arm. Ob der explizite Aktionsbezug den Kandidaten-Treffer von 47,3 % hebt, ist offen.
+Aktionsmerkmale an. ### Ergebnis der Q(s,a)-Fassung (Dezember 2026)
+
+Daten: 4.999 Partien, 276.937 Beispiele. Das Netz (253 Merkmale) erreicht MAE 0,066 und
+einen globalen Spearman von 0,888; innerhalb der Entscheidung nur 0,253, und den
+Such-Kandidaten trifft es in **44,6 %** der Entscheidungen (der Such-Beste landet in 43,0 %
+auf Platz 1). Im gepaarten A/B (10.000 Partien, Seed 3.000.000) erreicht der direkte Arm
+**21,76 %** gegen **31,54 %** des PIMC-Arms: **−9,78 Pp** (95-%-CI −10,95 bis −8,60,
+McNemar p = 9,6·10⁻⁵⁹). Die explizite Aktionskodierung macht den Vergleich also schlechter
+als die erste Fassung (25,05 %) und schlechter als den Strategie-Bot (rund 25 %).
+
+**Fazit:** Die Distillation ist in beiden Formen gescheitert. Das Netz nutzt die
+Aktionsmerkmale offenbar als Abkürzung, statt den Zustandswert zu schätzen; der fehlende
+Lookahead bleibt. Der Ansatz wird nicht weiterverfolgt; die Suche bleibt die Stärkequelle.
+Für den Live-Server bleibt der pragmatische Weg, die Suche mit zwei Welten zu fahren
+(siehe Kosten) oder sie ganz wegzulassen.
