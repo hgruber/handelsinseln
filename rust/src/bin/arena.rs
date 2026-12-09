@@ -576,6 +576,7 @@ fn main() {
     let mut wert_pfad: Option<String> = None;
     let mut direkt = false;
     let mut pimc_alle = false;
+    let mut pimc_alle_ohne: Vec<String> = Vec::new();
     let mut welten: usize = 4;
     let mut kandidaten: usize = 6;
     let mut pimc_aktionen: u32 = 200;
@@ -635,9 +636,16 @@ fn main() {
                     std::process::exit(2)
                 })
             }
+            "--pimc-alle-ohne" => {
+                pimc_alle_ohne = wert(i)
+                    .split(',')
+                    .map(|s| s.trim().to_string())
+                    .filter(|s| !s.is_empty())
+                    .collect()
+            }
             "-h" | "--help" => {
                 println!(
-                    "Aufruf: arena [--partien N] [--seed S] [--spieler a,b,c] [--regeln JSON] [--jobs N] [--zeitlimit SEK] [--json] [--export DATEI] [--export-pimc DATEI] [--direkt] [--pimc-alle] [--wissen] [--wert DATEI] [--welten K] [--kandidaten N] [--pimc-aktionen N] [--pimc-bauten LISTE] [--params-dump]"
+                    "Aufruf: arena [--partien N] [--seed S] [--spieler a,b,c] [--regeln JSON] [--jobs N] [--zeitlimit SEK] [--json] [--export DATEI] [--export-pimc DATEI] [--direkt] [--pimc-alle] [--pimc-alle-ohne LISTE] [--wissen] [--wert DATEI] [--welten K] [--kandidaten N] [--pimc-aktionen N] [--pimc-bauten LISTE] [--params-dump]"
                 );
                 println!("Typen: baumeister, haendler, ritter, wert, test, auto; Stärke je Platz mit typ/stufe (leicht, mittel, stark).");
                 println!("Parameter je Platz mit typ@datei.json (z. B. ritter@champion.json); --params-dump gibt die Standardwerte aus.");
@@ -651,6 +659,7 @@ fn main() {
                 println!("--wert lädt ein Value-Net (JSON); Typ wert vergleicht damit Bauplätze über K Welten (--welten, --kandidaten).");
                 println!("--pimc-bauten begrenzt den Vergleich auf siedlung,stadt,strasse,schiff,aufbau,raeuber,stehlen; --kandidaten 0 schaltet ihn ab.");
                 println!("--pimc-alle vergleicht alle legalen Aktionen (Bau, Räuber, Stehlen, Karte, Zugende) statt nur der Orte der Bot-Aktion; --pimc-bauten entfällt dann.");
+                println!("--pimc-alle-ohne schließt Aktionen aus der Liste aus (z. B. buy_dev,end_turn).");
                 return;
             }
             other => {
@@ -682,6 +691,7 @@ fn main() {
         bauten: pimc_bauten,
         direkt,
         alle: pimc_alle,
+        ohne: pimc_alle_ohne,
     };
 
     let mut wertung: IndexMap<String, Wertung> = IndexMap::new();

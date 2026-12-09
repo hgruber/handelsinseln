@@ -42,6 +42,8 @@ pub struct Konfig {
     pub direkt: bool,
     /// Voller Regelraum: alle legalen Aktionen statt nur der Orte der Bot-Aktion.
     pub alle: bool,
+    /// Aktionen, die `alle` nicht anbietet (z. B. `buy_dev`, `end_turn`).
+    pub ohne: Vec<String>,
 }
 
 impl Default for Konfig {
@@ -53,6 +55,7 @@ impl Default for Konfig {
             bauten: Bauten::ALLE,
             direkt: false,
             alle: false,
+            ohne: Vec::new(),
         }
     }
 }
@@ -121,8 +124,9 @@ impl Bauten {
 }
 
 /// Die vergleichbaren Entscheidungsarten für die Diagnose (Index = Zähler).
-pub const ARTEN: [&str; 7] =
-    ["siedlung", "stadt", "strasse", "schiff", "aufbau", "raeuber", "stehlen"];
+pub const ARTEN: [&str; 9] = [
+    "siedlung", "stadt", "strasse", "schiff", "aufbau", "raeuber", "stehlen", "karte", "zugende",
+];
 
 fn art_index(typ: &str) -> Option<usize> {
     match typ {
@@ -137,17 +141,27 @@ fn art_index(typ: &str) -> Option<usize> {
     }
 }
 
+/// Zählerindex inklusive der nur mit `--pimc-alle` angebotenen Aktionen. `art_index`
+/// bleibt auf die sieben Bau- und Räuberarten beschränkt (Q-Netz-Merkmale).
+fn zaehl_index(typ: &str) -> Option<usize> {
+    match typ {
+        "buy_dev" => Some(7),
+        "end_turn" => Some(8),
+        _ => art_index(typ),
+    }
+}
+
 /// Wie oft der Platzvergleich je Entscheidungsart zum Zug kam und den Bot übersteuerte.
 /// Zählt threadsicher über alle Partien eines Arena-Laufs.
 #[derive(Default)]
 pub struct Zaehler {
-    entscheidungen: [AtomicU64; 7],
-    uebersteuerungen: [AtomicU64; 7],
+    entscheidungen: [AtomicU64; 9],
+    uebersteuerungen: [AtomicU64; 9],
 }
 
 impl Zaehler {
     fn erfasse(&self, typ: &str, uebersteuert: bool) {
-        if let Some(i) = art_index(typ) {
+        if let Some(i) = zaehl_index(typ) {
             self.entscheidungen[i].fetch_add(1, Ordering::Relaxed);
             if uebersteuert {
                 self.uebersteuerungen[i].fetch_add(1, Ordering::Relaxed);
@@ -360,12 +374,19 @@ fn feld_und_schluessel(typ: &str) -> Option<(&'static str, &'static str)> {
 }
 
 /// Kandidaten für den Vergleich: der Bot-Zug zuerst, dann die besten anderen Plätze.
-fn kandidaten(game: &mut Game, pid: usize, aktion: &Value, max: usize, alle: bool) -> Vec<Value> {
+fn kandidaten(
+    game: &mut Game,
+    pid: usize,
+    aktion: &Value,
+    max: usize,
+    alle: bool,
+    ohne: &[String],
+) -> Vec<Value> {
     if max < 2 {
         return Vec::new();
     }
     if alle {
-        return alle_kandidaten(game, pid, aktion, max);
+        return alle_kandidaten(game, pid, aktion, max, ohne);
     }
     let typ = match aktion.get("type").and_then(|x| x.as_str()) {
         Some(t) => t.to_string(),
@@ -487,13 +508,24 @@ fn aktion_wert(game: &Game, pid: usize, a: &Value) -> f64 {
 
 /// Voller Regelraum: alle legalen Aktionen als Kandidaten. Der Bot-Zug bleibt zuerst;
 /// ungültige Kandidaten (z. B. fehlende Ressourcen) scheiden bei der Bewertung aus.
-fn alle_kandidaten(game: &mut Game, pid: usize, aktion: &Value, max: usize) -> Vec<Value> {
+fn ausgeschlossen(a: &Value, ohne: &[String]) -> bool {
+    let typ = a.get("type").and_then(|x| x.as_str()).unwrap_or("");
+    ohne.iter().any(|t| t == typ)
+}
+
+fn alle_kandidaten(
+    game: &mut Game,
+    pid: usize,
+    aktion: &Value,
+    max: usize,
+    ohne: &[String],
+) -> Vec<Value> {
     let v = game.view(Some(pid));
     let legal = v.get("legal").cloned().unwrap_or(Value::Null);
     let phase = game.S.phase.clone();
     let bot = aktion.to_string();
     let mut rest = aktionen_aus_legal(&legal, &phase);
-    rest.retain(|a| a.to_string() != bot);
+    rest.retain(|a| a.to_string() != bot && !ausgeschlossen(a, ohne));
     rest.sort_by(|a, b| {
         aktion_wert(game, pid, b)
             .partial_cmp(&aktion_wert(game, pid, a))
@@ -720,7 +752,14 @@ pub fn zug(
         game.act(pid, &aktion)?;
         return Ok(true);
     }
-    let kandidaten = kandidaten(game, pid, &aktion, konfig.kandidaten, konfig.alle);
+    let kandidaten = kandidaten(
+        game,
+        pid,
+        &aktion,
+        konfig.kandidaten,
+        konfig.alle,
+        &konfig.ohne,
+    );
     if kandidaten.len() < 2 {
         game.act(pid, &aktion)?;
         return Ok(true);
@@ -851,5 +890,26 @@ mod tests {
         assert!(stypen.contains(&"place_settlement"));
         assert!(stypen.contains(&"place_road"));
         assert_eq!(stypen, vec!["place_settlement", "place_road", "place_ship"]);
+    }
+
+    #[test]
+    fn zaehl_index_kennt_karte_und_zugende() {
+        assert_eq!(zaehl_index("build_road"), Some(2));
+        assert_eq!(zaehl_index("buy_dev"), Some(7));
+        assert_eq!(zaehl_index("end_turn"), Some(8));
+        assert_eq!(zaehl_index("unbekannt"), None);
+    }
+
+    #[test]
+    fn ausschluss_filtert_nur_die_genannten_aktionen() {
+        let ohne = vec!["end_turn".to_string()];
+        assert!(ausgeschlossen(
+            &serde_json::json!({"type": "end_turn"}),
+            &ohne
+        ));
+        assert!(!ausgeschlossen(
+            &serde_json::json!({"type": "buy_dev"}),
+            &ohne
+        ));
     }
 }

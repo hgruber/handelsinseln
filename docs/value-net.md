@@ -147,6 +147,24 @@ dem alten Modell: Es wurde nie mit diesen Aktionen trainiert und bewertet Zustä
 Aktionen. Besonders `end_turn` und `buy_dev` sind verdächtig; der Zähler erfasst sie noch
 nicht, deshalb ist die Ursache nicht isoliert. Ein aussagekräftiger Test braucht ein auf dem
 vollen Regelraum trainiertes Modell (Destillation) oder Arme ohne `end_turn`/`buy_dev`.
+
+### Diagnose und A/B ohne Karte/Zugende (Dezember 2026)
+
+Der Zähler kennt jetzt auch `karte` (`buy_dev`) und `zugende` (`end_turn`). Eine Diagnose
+über 50 Partien mit vollem Regelraum zeigt, dass `end_turn` das Ergebnis dominiert: In 547
+von 1.216 Zugende-Entscheidungen wählt die Suche den Zug zu beenden, obwohl der Bot etwas
+anderes wollte; `buy_dev` wird nur 12-mal übersteuert. Das alte 183er-Modell überschätzt den
+Zustand nach dem Zugende offenbar massiv.
+
+`--pimc-alle-ohne buy_dev,end_turn` schließt beide Aktionen aus. Im gepaarten A/B (200
+Partien je Arm, Seed 9.000.000, 2 Welten) ist der volle Regelraum ohne diese Aktionen
+gegenüber Arm A (Bot-Aktionsart, Top-6) neutral: 21,6 % gegen 22,7 % auf 176 gemeinsamen
+Seeds (−1,14 Pp, 95-%-CI −9,47 bis +7,20, McNemar p = 0,89; 29 Seeds nur für A, 27 nur für
+C). Der volle Regelraum bleibt aber teurer: 23 Abbrüche gegen 1.
+
+Damit ist der starke Verlust aus dem ersten A/B (−13,95 Pp) auf `end_turn` zurückzuführen,
+nicht auf die freie Aktionsartenwahl. Mit dem alten Modell ist der volle Regelraum neutral;
+ob ein darauf trainiertes Modell Gewinn bringt, ist offen.
 Mit den Standardwerten (4 Welten, 6 Kandidaten) kostet eine Partie auf vier Kernen rund sechs
 Sekunden; für einen ersten A/B sind `--welten 2 --kandidaten 4` etwa dreimal schneller.
 
