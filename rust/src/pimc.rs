@@ -814,7 +814,9 @@ pub fn zug(
         .wrapping_mul(0x9E37_79B9)
         ^ (game.S.v as u32)
         ^ (pid as u32).wrapping_mul(0x85EB_CA6B);
-    let art = art_index(typ);
+    // Exportart über den erweiterten Index, damit auch `buy_dev` und `bank_trade` in den
+    // Distillationsdaten landen. `aktion_merkmale` (Q-Netz) bleibt bei den sieben Arten.
+    let art = zaehl_index(typ);
     let mut beste = (f64::NEG_INFINITY, 0usize);
     for (i, k) in kandidaten.iter().enumerate() {
         // Für den direkten Modus und den Distillations-Export werden die Merkmale nach der
