@@ -513,7 +513,24 @@ arena --partien 10000 --seed 3000000 --spieler wert,baumeister,haendler,ritter \
 ```
 
 Verglichen wird gegen denselben Arm mit PIMC (`--welten 4 --kandidaten 4`) und gegen den
-Strategie-Bot; maßgeblich ist die gepaarte Siegquote. Der direkte Modus spart die Rollouts,
-kostet aber Genauigkeit, weil das Netz den Zustand nur direkt nach der Aktion sieht. Hält
-das destillierte Netz die Stärke der Suche, wäre der Wert-Bot auch auf dem Raspberry Pi
-bezahlbar.
+Strategie-Bot; maßgeblich ist die gepaarte Siegquote.
+
+### Ergebnis (Dezember 2026)
+
+Daten: 9.998 Partien, 552.971 Beispiele (Seed 4.000.000, Kombination, m239-win als Lehrer).
+Das Q-Netz (128,128, Ziel `pimc`) erreicht auf den Prüfpartien MAE 0,061 und einen globalen
+Spearman von 0,910 – **innerhalb einer Entscheidung** aber nur 0,286. Den von der Suche
+gewählten Kandidaten trifft es in **47,3 %** der Entscheidungen; der Such-Beste landet in
+49,4 % auf Platz 1, in 23,9 % auf Platz 2, in 16,0 % auf Platz 3 und in 10,7 % auf Platz 4.
+
+Im gepaarten A/B (10.000 Partien, Seed 3.000.000, gleiche Konfiguration) erreicht der
+direkte Arm **25,05 %** gegen **31,54 %** des PIMC-Arms: **−6,49 Pp** (95-%-CI −7,68 bis
+−5,29, McNemar p = 2,6·10⁻²⁶). Das direkte Netz ist damit nicht besser als der Strategie-Bot
+(rund 25 %).
+
+**Fazit:** Die Distillation in dieser Form hält die Suchstärke nicht. Der Hauptgrund ist der
+fehlende Lookahead: Die Merkmale beschreiben den Zustand direkt nach der Aktion, die Suche
+bewertet aber den Zustand nach dem Rollout bis zum nächsten Zugbeginn. Zudem kodiert der
+Merkmalsvektor die Aktion selbst nicht. Eine nächste Variante wäre ein Q-Netz über
+`(Zustand, Aktion)` mit expliziten Aktionsmerkmalen; ohne sie bleibt die Suche die
+Stärkequelle.
