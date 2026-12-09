@@ -169,6 +169,21 @@ C). Der volle Regelraum bleibt aber teurer: 23 Abbrüche gegen 1.
 Damit ist der starke Verlust aus dem ersten A/B (−13,95 Pp) auf `end_turn` zurückzuführen,
 nicht auf die freie Aktionsartenwahl. Mit dem alten Modell ist der volle Regelraum neutral;
 ob ein darauf trainiertes Modell Gewinn bringt, ist offen.
+
+### Ergebnis mit Bankhandel (Dezember 2026)
+
+Gepaarter A/B, 200 Partien je Arm, Seed 9.000.000, 2 Welten, Zeitlimit 300 s, altes
+183er-Modell. Arm A wie zuvor (Bot-Aktionsart, Top-6, alle sieben Arten), Arm D der volle
+Regelraum mit Bankhandel bei Abwurfgefahr (ohne eigene `end_turn`-Kandidaten).
+
+Auf den 160 gemeinsamen Seeds gewinnt Arm A 23,1 %, Arm D 22,5 % (−0,62 Pp, 95-%-CI −9,02
+bis +7,77, McNemar p = 1,0; 24 Seeds nur für A, 23 nur für D). Arm D bricht 40 von 200
+Partien am Zeitlimit ab (Arm A: 1). Die Suche nutzt den Bankhandel rege: 754 von 1.242
+Handelsaktionen wählen den Tausch gegen den Bot.
+
+Mit dem alten Modell ist der volle Regelraum damit neutral: Er schadet nicht, bringt aber
+auch keinen messbaren Gewinn und ist deutlich teurer. Ob ein darauf trainiertes Modell
+Gewinn bringt, ist offen; die hohe Abbruchzahl spricht für eine billigere Inferenz.
 Mit den Standardwerten (4 Welten, 6 Kandidaten) kostet eine Partie auf vier Kernen rund sechs
 Sekunden; für einen ersten A/B sind `--welten 2 --kandidaten 4` etwa dreimal schneller.
 
