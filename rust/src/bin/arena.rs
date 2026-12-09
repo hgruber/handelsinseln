@@ -575,6 +575,7 @@ fn main() {
     let mut ergebnisse_pfad: Option<String> = None;
     let mut wert_pfad: Option<String> = None;
     let mut direkt = false;
+    let mut direkt_bauten = false;
     let mut pimc_alle = false;
     let mut pimc_alle_ohne: Vec<String> = Vec::new();
     let mut welten: usize = 4;
@@ -602,6 +603,11 @@ fn main() {
         }
         if args[i] == "--direkt" {
             direkt = true;
+            i += 1;
+            continue;
+        }
+        if args[i] == "--direkt-bauten" {
+            direkt_bauten = true;
             i += 1;
             continue;
         }
@@ -645,7 +651,7 @@ fn main() {
             }
             "-h" | "--help" => {
                 println!(
-                    "Aufruf: arena [--partien N] [--seed S] [--spieler a,b,c] [--regeln JSON] [--jobs N] [--zeitlimit SEK] [--json] [--export DATEI] [--export-pimc DATEI] [--direkt] [--pimc-alle] [--pimc-alle-ohne LISTE] [--wissen] [--wert DATEI] [--welten K] [--kandidaten N] [--pimc-aktionen N] [--pimc-bauten LISTE] [--params-dump]"
+                    "Aufruf: arena [--partien N] [--seed S] [--spieler a,b,c] [--regeln JSON] [--jobs N] [--zeitlimit SEK] [--json] [--export DATEI] [--export-pimc DATEI] [--direkt] [--direkt-bauten] [--pimc-alle] [--pimc-alle-ohne LISTE] [--wissen] [--wert DATEI] [--welten K] [--kandidaten N] [--pimc-aktionen N] [--pimc-bauten LISTE] [--params-dump]"
                 );
                 println!("Typen: baumeister, haendler, ritter, wert, test, auto; Stärke je Platz mit typ/stufe (leicht, mittel, stark).");
                 println!("Parameter je Platz mit typ@datei.json (z. B. ritter@champion.json); --params-dump gibt die Standardwerte aus.");
@@ -655,6 +661,7 @@ fn main() {
                 println!("--export schreibt je Zug eine Merkmalszeile mit Spielausgang als CSV (Value-Net).");
                 println!("--export-pimc schreibt je PIMC-Entscheidung und Kandidat Merkmale und Suchwert (Distillation).");
                 println!("--direkt bewertet die Kandidaten ohne Rollouts direkt mit dem Netz (Distillation).");
+                println!("--direkt-bauten bewertet nur Bauentscheidungen direkt, die übrigen Arten weiter über Rollouts (Hybrid).");
                 println!("--ergebnisse schreibt je beendeter Partie Seed und Sieger-Label als CSV (A/B-Auswertung).");
                 println!("--wert lädt ein Value-Net (JSON); Typ wert vergleicht damit Bauplätze über K Welten (--welten, --kandidaten).");
                 println!("--pimc-bauten begrenzt den Vergleich auf siedlung,stadt,strasse,schiff,aufbau,raeuber,stehlen; --kandidaten 0 schaltet ihn ab.");
@@ -690,6 +697,7 @@ fn main() {
         max_aktionen: pimc_aktionen.max(1),
         bauten: pimc_bauten,
         direkt,
+        direkt_bauten,
         alle: pimc_alle,
         ohne: pimc_alle_ohne,
     };

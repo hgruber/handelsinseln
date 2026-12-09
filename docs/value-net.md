@@ -184,6 +184,35 @@ Handelsaktionen wählen den Tausch gegen den Bot.
 Mit dem alten Modell ist der volle Regelraum damit neutral: Er schadet nicht, bringt aber
 auch keinen messbaren Gewinn und ist deutlich teurer. Ob ein darauf trainiertes Modell
 Gewinn bringt, ist offen; die hohe Abbruchzahl spricht für eine billigere Inferenz.
+
+### Destillation des vollen Regelraums (Dezember 2026)
+
+Daten: 500 Partien (388 beendet, 112 Zeitlimits), Seed 9.200.000, 2 Welten, voller
+Regelraum; 431.127 Beispiele mit 197 Merkmalen (183 Zustand nach der Aktion + 14
+Aktionsmerkmale). Modell: MLP (128,128), Ziel `pimc` (MSE), beste Epoche 6, Prüf-MAE 0,088,
+globaler Spearman 0,831.
+
+Im gepaarten A/B (`--direkt`, 200 Partien, Seed 9.000.000) gewinnt das direkte Modell nur
+**2,5 %** gegen Arm A (25,1 %) und **3,1 %** gegen Arm D (22,5 %). Die Diagnose erklärt das:
+Die Kandidaten-Trefferquote liegt insgesamt bei 36,6 %, aber je Aktionsart sehr
+unterschiedlich:
+
+| Aktionsart | Kandidaten-Treffer | innerer Spearman |
+|---|---:|---:|
+| Bau (Siedlung, Stadt, Straße, Schiff) | 50,3 % | 0,323 |
+| Aufbau, Räuber, Stehlen | **17,8 %** | 0,195 |
+| Karte, Zugende | 40,5 % | 0,143 |
+| Handel | 35,8 % | 0,187 |
+
+Die Bauarten sind distillierbar (besser als die frühere Fassung mit 47,3 %), die neuen
+Entscheidungen – besonders Startaufstellung, Räuber und Stehlen – nicht. Im Direkt-Arm
+wählt das Modell sie trotzdem oft (Startaufstellung 73 % Übersteuerungen, Räuber 96 %), und
+diese Entscheidungen prägen die Partie. Deshalb der Einbruch.
+
+**Folge:** Die Destillation wird auf die Bauarten beschränkt; Aufbau, Räuber, Stehlen und
+Karte bleiben bei PIMC (dort ist die Suche bestätigt stark: +3,74 bzw. +1,40 Pp). Das ist
+der Hybrid-Weg: billige Inferenz für die häufigen Bauentscheidungen, Suche für die seltenen
+entscheidenden.
 Mit den Standardwerten (4 Welten, 6 Kandidaten) kostet eine Partie auf vier Kernen rund sechs
 Sekunden; für einen ersten A/B sind `--welten 2 --kandidaten 4` etwa dreimal schneller.
 
@@ -555,6 +584,8 @@ Forward-Pass je Kandidat. Das Werkzeug ist vorhanden; die Auswertung steht noch 
   `y_pimc` ist der Mittelwert der Suche über die Welten.
 - `arena --direkt` bewertet die Kandidaten ohne Rollouts: Aktion ausführen, Merkmale
   berechnen, Netz anwenden, höchster Wert gewinnt. `--welten` wird dabei ignoriert.
+  `--direkt-bauten` beschränkt das auf Siedlung, Stadt, Straße und Schiff; Aufbau, Räuber,
+  Stehlen und Karte bleiben bei den Rollouts (Hybrid).
 - `scripts/value_net.py --ziel pimc` trainiert auf den Suchwert (MSE, Rohwert, Frühstopp
   nach Spearman). Das Modell-JSON trägt `ziel = pimc`; die Rust-Inferenz gibt den Rohwert
   zurück, ältere Modelle bleiben gültig.

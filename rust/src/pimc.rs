@@ -40,6 +40,9 @@ pub struct Konfig {
     pub bauten: Bauten,
     /// Ohne Rollouts: Kandidaten direkt nach der Aktion mit dem Netz bewerten.
     pub direkt: bool,
+    /// Nur Bauentscheidungen (Siedlung, Stadt, Straße, Schiff) direkt bewerten; die
+    /// übrigen Vergleichsarten weiter über Rollouts. Der Hybrid-Weg.
+    pub direkt_bauten: bool,
     /// Voller Regelraum: alle legalen Aktionen statt nur der Orte der Bot-Aktion.
     pub alle: bool,
     /// Aktionen, die `alle` nicht anbietet (z. B. `buy_dev`, `end_turn`).
@@ -54,6 +57,7 @@ impl Default for Konfig {
             max_aktionen: 200,
             bauten: Bauten::ALLE,
             direkt: false,
+            direkt_bauten: false,
             alle: false,
             ohne: Vec::new(),
         }
@@ -819,15 +823,24 @@ pub fn zug(
     let art = zaehl_index(typ);
     let mut beste = (f64::NEG_INFINITY, 0usize);
     for (i, k) in kandidaten.iter().enumerate() {
+        // Im Hybrid (`direkt_bauten`) entscheidet der Typ des Kandidaten, nicht der des
+        // Bot-Zugs: Bauarten direkt, alles andere über Rollouts.
+        let k_typ = k.get("type").and_then(|x| x.as_str()).unwrap_or("");
+        let k_direkt = konfig.direkt
+            || (konfig.direkt_bauten
+                && matches!(
+                    k_typ,
+                    "build_settlement" | "build_city" | "build_road" | "build_ship"
+                ));
         // Für den direkten Modus und den Distillations-Export werden die Merkmale nach der
         // Aktion auf dem echten Spiel berechnet; der PIMC-Wert kommt aus den Welten.
-        let zustand = if konfig.direkt { zustand_anzahl(net.features) } else { net.features };
-        let direkt = if konfig.direkt || sammler.is_some() {
+        let zustand = if k_direkt { zustand_anzahl(net.features) } else { net.features };
+        let direkt = if k_direkt || sammler.is_some() {
             direkt_merkmale(game, pid, k, zustand)
         } else {
             None
         };
-        let w = if konfig.direkt {
+        let w = if k_direkt {
             direkt.as_ref().map(|f| net.wert(f))
         } else {
             // Gleiche Welten für alle Kandidaten (Common Random Numbers), damit der
