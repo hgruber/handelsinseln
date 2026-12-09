@@ -531,6 +531,14 @@ direkte Arm **25,05 %** gegen **31,54 %** des PIMC-Arms: **−6,49 Pp** (95-%-CI
 **Fazit:** Die Distillation in dieser Form hält die Suchstärke nicht. Der Hauptgrund ist der
 fehlende Lookahead: Die Merkmale beschreiben den Zustand direkt nach der Aktion, die Suche
 bewertet aber den Zustand nach dem Rollout bis zum nächsten Zugbeginn. Zudem kodiert der
-Merkmalsvektor die Aktion selbst nicht. Eine nächste Variante wäre ein Q-Netz über
-`(Zustand, Aktion)` mit expliziten Aktionsmerkmalen; ohne sie bleibt die Suche die
-Stärkequelle.
+Merkmalsvektor die Aktion selbst nicht.
+
+### Q(s,a) mit Aktionsmerkmalen (Dezember 2026)
+
+Die nächste Fassung kodiert die Aktion explizit. Zu den 239 Zustandsmerkmalen nach der
+Aktion kommen **14 Aktionsmerkmale**: die Art als One-hot (7), bis zu drei Ziel-Hexe als
+`(q, r)` (6) und das Stehlziel (1). Die CSV hat damit 253 Merkmale. Das Modell-JSON trägt
+`features = 253`; `arena --direkt` erkennt den Zustandsblock (239) und hängt die
+Aktionsmerkmale an. Für die Messung werden 5.000 Partien mit `--export-pimc` erzeugt,
+danach trainiert `--ziel pimc` das Q-Netz und derselbe gepaarte A/B misst es gegen den
+PIMC-Arm. Ob der explizite Aktionsbezug den Kandidaten-Treffer von 47,3 % hebt, ist offen.

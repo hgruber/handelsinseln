@@ -24,7 +24,7 @@ use crate::game::{Game, GameError};
 use crate::model::Hand;
 use crate::rng::Rng;
 use crate::rules::RES;
-use crate::value_net::{merkmale, Netz};
+use crate::value_net::{merkmale, Netz, BASIS};
 
 /// Stellschrauben des wertgeführten Spiels.
 #[derive(Clone, Debug)]
@@ -495,9 +495,48 @@ fn rolloute(
     net.wert(&f)
 }
 
-/// Merkmale nach der Aktion auf dem echten Spiel und der Wert des Netzes. Das ist die
+/// Explizite Aktionsmerkmale für ein Q-Netz über (Zustand, Aktion): Art (7 One-hot),
+/// bis zu drei Ziel-Hexe als (q, r) und das Stehlziel. Fest 14 Werte.
+pub fn aktion_merkmale(aktion: &Value) -> Vec<f64> {
+    let mut f = vec![0.0; 14];
+    let typ = aktion.get("type").and_then(|x| x.as_str()).unwrap_or("");
+    if let Some(art) = art_index(typ) {
+        f[art] = 1.0;
+    }
+    if typ == "steal" {
+        if let Some(t) = aktion.get("target").and_then(|x| x.as_u64()) {
+            f[13] = t as f64;
+        }
+        return f;
+    }
+    let Some((_, schluessel)) = feld_und_schluessel(typ) else {
+        return f;
+    };
+    let ort = aktion.get(schluessel).and_then(|x| x.as_str()).unwrap_or("");
+    for (i, teil) in ort.split('|').take(3).enumerate() {
+        let mut it = teil.split(',');
+        let q = it.next().and_then(|x| x.trim().parse::<f64>().ok()).unwrap_or(0.0);
+        let r = it.next().and_then(|x| x.trim().parse::<f64>().ok()).unwrap_or(0.0);
+        f[7 + 2 * i] = q;
+        f[7 + 2 * i + 1] = r;
+    }
+    f
+}
+
+/// Zustandsblock eines Q-Netzes: 239 (oder 183) Grundmerkmale plus 14 Aktionsmerkmale.
+fn zustand_anzahl(q_merkmale: usize) -> usize {
+    if q_merkmale >= 239 + 14 {
+        239
+    } else if q_merkmale >= BASIS + 14 {
+        BASIS
+    } else {
+        q_merkmale
+    }
+}
+
+/// Merkmale nach der Aktion auf dem echten Spiel plus Aktionsmerkmale. Das ist die
 /// Eingabe für den direkten Modus und die Distillation: ein Forward-Pass statt Rollouts.
-fn direkt_wert(game: &Game, pid: usize, aktion: &Value, net: &Netz) -> Option<(f64, Vec<f64>)> {
+fn direkt_merkmale(game: &Game, pid: usize, aktion: &Value, zustand: usize) -> Option<Vec<f64>> {
     let mut probe = game.clone();
     probe.lens = None;
     probe.len_key = None;
@@ -506,9 +545,9 @@ fn direkt_wert(game: &Game, pid: usize, aktion: &Value, net: &Netz) -> Option<(f
     }
     probe.wissen_vorbereiten();
     let vv = probe.view(Some(pid));
-    let f = merkmale(&probe, &vv, pid, net.features);
-    let w = net.wert(&f);
-    Some((w, f))
+    let mut f = merkmale(&probe, &vv, pid, zustand);
+    f.extend(aktion_merkmale(aktion));
+    Some(f)
 }
 
 fn wert_der_aktion(
@@ -609,20 +648,21 @@ pub fn zug(
     for (i, k) in kandidaten.iter().enumerate() {
         // Für den direkten Modus und den Distillations-Export werden die Merkmale nach der
         // Aktion auf dem echten Spiel berechnet; der PIMC-Wert kommt aus den Welten.
+        let zustand = if konfig.direkt { zustand_anzahl(net.features) } else { net.features };
         let direkt = if konfig.direkt || sammler.is_some() {
-            direkt_wert(game, pid, k, net)
+            direkt_merkmale(game, pid, k, zustand)
         } else {
             None
         };
         let w = if konfig.direkt {
-            direkt.as_ref().map(|(w, _)| *w)
+            direkt.as_ref().map(|f| net.wert(f))
         } else {
             // Gleiche Welten für alle Kandidaten (Common Random Numbers), damit der
             // Vergleich nicht am Zufall der Stichprobe hängt.
             wert_der_aktion(game, pid, k, params, net, konfig, seed)
         };
         if let Some(w) = w {
-            if let (Some(s), Some(art), Some((_, f))) = (sammler.as_deref_mut(), art, direkt.as_ref()) {
+            if let (Some(s), Some(art), Some(f)) = (sammler.as_deref_mut(), art, direkt.as_ref()) {
                 s.push(KandidatSample {
                     pid,
                     turn: game.S.turn_no,
