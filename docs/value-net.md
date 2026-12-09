@@ -213,6 +213,24 @@ diese Entscheidungen prägen die Partie. Deshalb der Einbruch.
 Karte bleiben bei PIMC (dort ist die Suche bestätigt stark: +3,74 bzw. +1,40 Pp). Das ist
 der Hybrid-Weg: billige Inferenz für die häufigen Bauentscheidungen, Suche für die seltenen
 entscheidenden.
+
+### Hybrid-Ergebnis (Dezember 2026)
+
+Der Hybrid (`--direkt-bauten`: Q-Modell für die Bauarten, PIMC für Aufbau/Räuber/Stehlen/
+Karte; gleicher Rollout und Kandidatenraum wie Arm D) ist im gepaarten A/B gescheitert:
+2/57 = **3,5 %** gegen Arm A (24,6 %) und 2/51 = **3,9 %** gegen Arm D (21,6 %); 143 von
+200 Partien laufen ins Zeitlimit. Die Statistik zeigt, warum: Das Modell wählt fast nur
+Straßen und Schiffe (1.781 Entscheidungen) und kaum Siedlungen/Städte (488); die Partien
+kommen nicht voran.
+
+Die Ursache ist die Aktionsart-Wahl: Die Kandidaten-Trefferquote von 50 % gilt für die
+Ortswahl, aber der Hybrid lässt das Modell auch zwischen Siedlung, Straße, Schiff und Stadt
+entscheiden. Diese Entscheidung trägt nicht; das Modell bevorzugt systematisch Straßen. Die
+frühere Destillation verglich nur die Orte der Bot-Aktion und erreichte damit rund 25 %.
+
+**Folge:** Die Destillation ist für die Aktionsart-Wahl tot. Für die Ortswahl innerhalb der
+Bot-Aktion bleibt sie der einzige funktionierende Fall (rund 25 %, nicht besser als der
+Bot). Der Live-Bot bleibt heuristisch; die Suche bleibt die Stärkequelle.
 Mit den Standardwerten (4 Welten, 6 Kandidaten) kostet eine Partie auf vier Kernen rund sechs
 Sekunden; für einen ersten A/B sind `--welten 2 --kandidaten 4` etwa dreimal schneller.
 
