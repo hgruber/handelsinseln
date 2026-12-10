@@ -4,6 +4,9 @@ Ein kleines neuronales Netz schätzt aus der Sicht eines Spielers dessen Siegwah
 Es ist als Bewertungsfunktion für den wertgeführten Bot (PIMC-Lite) in der Arena eingebaut,
 aber noch nicht im Live-Server aktiv.
 
+Eine komprimierte Übersicht aller untersuchten Bot-Wege – auch der gescheiterten – mit
+Ergebnissen und Ergebnisdateien: `docs/bot-forschung.md`.
+
 ## Daten
 
 `arena --export DATEI` schreibt je Zug des aktiven Spielers eine Zeile. Verwendet werden nur
