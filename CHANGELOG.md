@@ -4,6 +4,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
 ## [Unveröffentlicht]
 
+## [1.2.8] - 2026-12-10
+
 ### Hinzugefügt
 - **Strategische Bot-Bewertung:** Vier neue, abschaltbare Gewichte in `bot-params.json` (`island_w`, `discover_w`, `block_route_w`, `deny_res_w`) bewerten Siedlungen auf neuen Inseln (Inselpunkte), das Aufdecken von Nebel, das Wegnehmen gegnerischer Routenverlängerungen und das Verdrängen fehlender Ressourcen. Standard sind `island_w = 2` und `deny_res_w = 0,5`; in der 10.000er-Validierung (ein neuer Platz gegen drei alte, gleiche Seeds) bringt das in Inseln +2,5 Prozentpunkte (p < 0,0001), in Klassisch +0,6 und in Nebel +0,5 (positive, aber nicht signifikante Trends). Die 5.000er-Screeningwerte lagen höher (Inseln +4,2, Klassisch +1,7). `discover_w` und `block_route_w` bleiben verfügbar, waren in dieser Form aber neutral und stehen auf 0. Der Arena-Export enthält dafür 56 zusätzliche öffentliche Merkmale (239 statt 183); Modelle mit den alten 183 Merkmalen bleiben kompatibel, neue Modelle nutzen den Strategieblock automatisch. Verdeckte Nebelfelder werden nur über die Restverteilung geschätzt.
 - **Value-Net in Rust:** `scripts/value_net.py --export-json` schreibt das trainierte Modell als JSON samt Prüfzeilen; `rust/src/value_net.rs` rechnet es ohne PyTorch nach, und `rust/tests/value_net.rs` prüft die Parität. Die Merkmale für den Arena-Export liegen jetzt an einer Stelle (`value_net::features`).
