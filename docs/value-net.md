@@ -243,6 +243,21 @@ aber die Qualität reicht nicht.
 frühere Ergebnis (25,05 %) nutzte das stärkere m239-win-Modell und 4 Welten; ohne diesen
 Lehrer bleibt die Destillation deutlich unter dem Bot. Die Suche bleibt die Stärkequelle.
 Billige Inferenz durch Destillation ist mit den vorhandenen Merkmalen nicht zu erreichen.
+
+### Heuristik-Analyse (Dezember 2026)
+
+Ziel: Die PIMC-Vorteile bei Startaufstellung und Räuber (+3,74/+1,40 Pp) als billige
+Heuristik nachbilden. Dafür wurden die PIMC-Entscheidungen mit den Bot-Entscheidungen
+verglichen (Merkmalsdifferenz Such-Bester minus Bot-Zug).
+
+Mit 2 Welten (431.127 Beispiele) und mit 4 Welten (61.037 Beispiele, gezielt Aufbau/Räuber,
+Seed 9.300.000) sind die Differenzen winzig: Startaufstellung |z| < 0,35, Räuber |z| < 0,45,
+teils kontraintuitiv (der Such-Beste raubt dem Führenden weniger). Die Übersteuerungsrate
+ist hoch (Startaufstellung 54 %, Räuber 88 %), aber nicht durch einfache Merkmale erklärbar.
+
+**Fazit:** Die PIMC-Vorteile kommen aus dem Lookahead selbst, nicht aus einer Merkmalsregel.
+Eine billige Heuristik kann sie nicht nachbilden. Die Suche bleibt die Stärkequelle; der
+Live-Bot bleibt heuristisch.
 Mit den Standardwerten (4 Welten, 6 Kandidaten) kostet eine Partie auf vier Kernen rund sechs
 Sekunden; für einen ersten A/B sind `--welten 2 --kandidaten 4` etwa dreimal schneller.
 
